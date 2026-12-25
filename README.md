@@ -1,8 +1,8 @@
-# One dot
+# Dots
 
 Goals that keep themselves out of the way. Everything you enter stays in the browser on your own device: no account, no server, nothing sent anywhere.
 
-The daily reminder is a repeating event you add to your own calendar, because a web app cannot set an alarm by itself. If you choose Google Calendar, the words "Open One dot" and the time are passed to Google. Your goals are not.
+The daily reminder is a repeating event you add to your own calendar, because a web app cannot set an alarm by itself. If you choose Google Calendar, the words "Open Dots" and the time are passed to Google. Your goals are not.
 
 ## Run it
 

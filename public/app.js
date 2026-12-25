@@ -3,6 +3,7 @@ import * as E from './engine.js';
 /* Saving ------------------------------------------------------------------
    Everything is kept in this browser's own storage. A second copy, from the last
    day the app was used, guards against a damaged save. */
+// The names below keep the app's first name, One dot. Changing them would lose people's goals.
 const KEY = 'one-dot', SPARE = 'one-dot-spare';
 let trouble = '';
 function read(key) { const raw = localStorage.getItem(key); return raw ? E.check(JSON.parse(raw)) : null; }
@@ -139,10 +140,10 @@ function dailyScreen() {
   const tips = [
     isApple ? 'For something louder, set a repeating alarm in the Clock app.' : 'For something louder, set a repeating alarm in your clock app.',
     'Do it right after something you never skip, like brushing your teeth.',
-    installed() ? 'Keep the One dot icon on your first Home Screen.' : 'Add One dot to your Home Screen, so it is always in sight.',
+    installed() ? 'Keep the Dots icon on your first Home Screen.' : 'Add Dots to your Home Screen, so it is always in sight.',
     'Missed a day? Fill it in the next morning, then carry on.'];
   return `<section class="screen" data-key="daily"><h1 class="head">Daily reminder</h1>
-<p class="title">${ui.sent ? 'Saved it in your calendar?' : 'Open One dot every day'}</p>
+<p class="title">${ui.sent ? 'Saved it in your calendar?' : 'Open Dots every day'}</p>
 <p class="text">${ui.sent ? 'Then you are set. If not, tap the button again.' : 'It only works if you show up daily. It takes a minute, so pick a time you are always free.'}</p>
 <input class="at" type="time" data-in="at" aria-label="Reminder time" value="${esc(at)}" required>
 <button class="wide" data-act="${isApple ? 'calendar' : 'google'}">${isApple ? 'Add to Calendar' : 'Add to Google Calendar'}</button>
@@ -160,8 +161,8 @@ function reminder() {
 }
 function calendarFile({ from, to }) {
   const now = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//One dot//EN', 'BEGIN:VEVENT', `UID:${now}@one-dot`, `DTSTAMP:${now}`, `DTSTART:${from}`, `DTEND:${to}`, 'RRULE:FREQ=DAILY', 'SUMMARY:Open One dot', 'TRANSP:TRANSPARENT',
-    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Open One dot', 'TRIGGER:PT0S', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dots//EN', 'BEGIN:VEVENT', `UID:${now}@dots`, `DTSTAMP:${now}`, `DTSTART:${from}`, `DTEND:${to}`, 'RRULE:FREQ=DAILY', 'SUMMARY:Open Dots', 'TRANSP:TRANSPARENT',
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Open Dots', 'TRIGGER:PT0S', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
 }
 function sent(at) { setRemind(at); set({ at, sent: true }); tell('Save it in your calendar'); }
 
@@ -224,11 +225,11 @@ const act = {
     const r = reminder(), url = URL.createObjectURL(new Blob([calendarFile(r)], { type: 'text/calendar' }));
     sent(r.at);
     // iPhones open their own Add to Calendar sheet for this; a download would only reach Files.
-    if (isApple) location.href = url; else { const a = document.createElement('a'); a.href = url; a.download = 'one-dot-reminder.ics'; a.click(); }
+    if (isApple) location.href = url; else { const a = document.createElement('a'); a.href = url; a.download = 'dots-reminder.ics'; a.click(); }
     setTimeout(() => URL.revokeObjectURL(url), 6e4);
   },
-  // Only the words "Open One dot" and the time go to Google, and only after this tap.
-  google: () => { const r = reminder(); open(`https://calendar.google.com/calendar/render?action=TEMPLATE&text=Open+One+dot&dates=${r.from}/${r.to}&recur=RRULE:FREQ%3DDAILY`, '_blank', 'noopener'); sent(r.at); },
+  // Only the words "Open Dots" and the time go to Google, and only after this tap.
+  google: () => { const r = reminder(); open(`https://calendar.google.com/calendar/render?action=TEMPLATE&text=Open+Dots&dates=${r.from}/${r.to}&recur=RRULE:FREQ%3DDAILY`, '_blank', 'noopener'); sent(r.at); },
   export: backup,
   replace: () => { const file = ui.file; save(E.check(file)); trouble = ''; go('today'); tell('Backup opened'); },
   keepmine: () => set({ file: null })
@@ -241,7 +242,7 @@ function step(dir) {
 }
 async function backup() {
   const at = new Date(), stamp = [at.getFullYear(), String(at.getMonth() + 1).padStart(2, '0'), String(at.getDate()).padStart(2, '0')].join('-');
-  const file = new File([JSON.stringify({ ...data, backedUp: today })], `one-dot-${stamp}.json`, { type: 'application/json' });
+  const file = new File([JSON.stringify({ ...data, backedUp: today })], `dots-${stamp}.json`, { type: 'application/json' });
   const touch = matchMedia('(pointer: coarse)').matches;
   try {
     if (touch && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
@@ -268,7 +269,7 @@ app.addEventListener('keydown', (e) => {
 });
 app.addEventListener('change', async (e) => {
   if (e.target.dataset.in !== 'file' || !e.target.files[0]) return;
-  try { set({ file: E.check(JSON.parse(await e.target.files[0].text())), said: '' }); } catch { set({ said: 'That file is not a One dot backup' }); }
+  try { set({ file: E.check(JSON.parse(await e.target.files[0].text())), said: '' }); } catch { set({ said: 'That file is not a Dots backup' }); }
   e.target.value = '';
 });
 addEventListener('popstate', (e) => { ui = e.state?.view ? e.state : { view: 'today' }; if (ui.edit != null && !goal(ui.edit)) ui = { view: 'goals' }; draw(); });

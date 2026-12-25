@@ -186,7 +186,7 @@ export const empty = () => ({ v: 1, next: 1, goals: [], log: {}, backedUp: null 
 const int = (x) => Number.isInteger(x);
 /** Checks data from storage or a backup file. Throws if it is not ours. */
 export function check(x) {
-  const bad = () => { throw new Error('This is not a One dot backup.'); };
+  const bad = () => { throw new Error('This is not a Dots backup.'); };
   if (!x || x.v !== 1 || !Array.isArray(x.goals) || !x.log || typeof x.log !== 'object' || Array.isArray(x.log)) bad();
   const ids = new Set();
   const goals = x.goals.map((g) => {

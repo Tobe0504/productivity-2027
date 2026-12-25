@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "One dot",
-  "short_name": "One dot",
+  "name": "Dots",
+  "short_name": "Dots",
   "description": "Keep your goals. Everything stays on this device.",
   "start_url": "./",
   "scope": "./",
