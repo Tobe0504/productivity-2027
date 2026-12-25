@@ -23,7 +23,8 @@ On a phone, open the address, add it to the Home Screen, then add your goals fro
 ## Where things are
 
 - `public/engine.js`: the rules for goals, timelines and scores
-- `public/app.js`: the screens, saving and backups
+- `public/store.js`: saving, in IndexedDB with a second copy in localStorage
+- `public/app.js`: the screens and backup files
 - `public/sw.js`: offline use
 - `test/`: tests for the rules
 

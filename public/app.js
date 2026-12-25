@@ -1,38 +1,19 @@
 import * as E from './engine.js';
+import * as store from './store.js';
 
-/* Saving ------------------------------------------------------------------
-   Everything is kept in this browser's own storage. A second copy, from the last
-   day the app was used, guards against a damaged save. */
-// The names below keep the app's first name, One dot. Changing them would lose people's goals.
-const KEY = 'one-dot', SPARE = 'one-dot-spare';
 let trouble = '';
-function read(key) { const raw = localStorage.getItem(key); return raw ? E.check(JSON.parse(raw)) : null; }
-function load() {
-  try { const s = read(KEY); if (s) return s; } catch {
-    try { localStorage.setItem('one-dot-damaged', localStorage.getItem(KEY)); } catch {}
-    trouble = 'Your last save could not be read, so this is the copy from the day before.';
-  }
-  try { const s = read(SPARE); if (s) return s; } catch {}
-  if (trouble) trouble = 'Your goals could not be read. If you have a backup file, you can bring it back from here.';
-  return E.empty();
-}
-function store(s) {
-  try {
-    const day = E.dayOf(new Date()), old = localStorage.getItem(KEY);
-    if (old && localStorage.getItem('one-dot-spare-day') !== String(day)) { E.check(JSON.parse(old)); localStorage.setItem(SPARE, old); localStorage.setItem('one-dot-spare-day', String(day)); }
-  } catch {}
-  try { localStorage.setItem(KEY, JSON.stringify(s)); if (trouble.startsWith('This device')) trouble = ''; } catch { trouble = 'This device is not letting the app save. Free up some space, or leave private browsing.'; }
-}
-
 // The daily reminder belongs to this phone, so it stays out of the goals and their backups.
-const REMIND = 'one-dot-remind';
+const REMIND = 'one-dot-remind', WELCOMED = 'one-dot-welcomed';
 const remind = () => { try { return localStorage.getItem(REMIND); } catch { return 'no'; } };
 const setRemind = (v) => { try { localStorage.setItem(REMIND, v); } catch {} };
 
-let data = load(), cache = new Map();
+let data = E.empty(), cache = new Map(), ready = false;
 let today = E.dayOf(new Date());
 let ui = history.state?.view ? history.state : { view: 'today' };
-const save = (s) => { data = s; cache = new Map(); store(s); };
+const adopt = (s) => { data = s; cache = new Map(); };
+const FULL = 'This device is not letting the app save. Free up some space, or leave private browsing.';
+const save = (s) => { adopt(s); store.save(s, (ok) => { const was = trouble; if (!ok) trouble = FULL; else if (trouble === FULL) trouble = ''; if (trouble !== was) draw(); }); };
+const welcomed = () => { try { return localStorage.getItem(WELCOMED) === '1'; } catch { return ui.met === true; } };
 const fill = (d) => { if (!cache.has(d)) cache.set(d, E.dayView(data, d).f); return cache.get(d); };
 
 /* Moving around, with the phone's own back gesture --------------------------- */
@@ -79,6 +60,16 @@ ${now ? (fill(today - 1) === 0 ? quiet('Yesterday is empty. Fill it in', 'day', 
 <div class="grow"></div>${nav('Goals', 'goals')}</section>`;
 }
 
+function welcomeScreen() {
+  const facts = [['Only on this device', 'Your goals are saved here and nowhere else. No account, no tracking, and we never see them.'],
+    ['Yours to move', 'Export your goals to a file, then import it on another phone or computer.'],
+    ['Yours to look after', 'Deleting the app or clearing your browser’s data erases your goals, so export a backup now and then.']];
+  return `<section class="screen" data-key="welcome">${alert()}<div class="grow"></div><div class="mark" aria-hidden="true"></div>
+<h1 class="title">Your goals stay with you</h1>
+<dl class="facts">${facts.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl><div class="grow"></div>
+<button class="wide" data-act="start">Get started</button>${quiet('Import a backup', 'import')}</section>`;
+}
+
 const IDEAS = ['Run 3 times a week', 'Read 15 pages every day', 'Save ₦1.5m this year', 'Call mum every Sunday', 'See the dentist this half'];
 const parsed = () => E.parse(ui.draft || '', ui.over || {}, today);
 function newScreen() {
@@ -98,7 +89,7 @@ ${!data.goals.length && isApple && !installed() ? `<div class="note" style="marg
 ${begun ? '' : `<div class="pick" role="group" aria-label="Start"><button data-act="from" data-d="${today}" ${press(r.from <= today)}>Start now</button><button data-act="from" data-d="${ahead}" ${press(r.from > today)}>Start ${at}</button></div>`}
 <p class="plan">${esc(E.plan(r, today))}</p>
 <button class="wide" data-act="keep" ${name ? '' : 'disabled'}>${editing ? 'Save' : 'Add goal'}</button><div class="grow"></div>`}
-<div class="pick">${data.goals.length ? quiet('Cancel', 'back') : quiet('Bring back a backup', 'backup')}${editing ? quiet('Stop this goal', 'stop') : ''}</div></section>`;
+<div class="pick">${data.goals.length ? quiet('Cancel', 'back') : quiet('Import a backup', 'backup')}${editing ? quiet('Stop this goal', 'stop') : ''}</div></section>`;
 }
 
 const dots = (cells) => { let out = ''; cells.forEach((c, i) => { const x = 11 + i * 24.6, r = 2 + c.f * 8, now = c.kind === 'now';
@@ -169,9 +160,9 @@ function sent(at) { setRemind(at); set({ at, sent: true }); tell('Save it in you
 function backupScreen() {
   const n = data.goals.length, some = n > 0;
   return `<section class="screen" data-key="backup">${alert()}<h1 class="head">Backup</h1><div class="grow"></div>
-${ui.file ? `<p class="title">Replace what is here?</p><p class="text">The backup has ${ui.file.goals.length === 1 ? '1 goal' : ui.file.goals.length + ' goals'}.${some ? ` The ${n === 1 ? '1 goal' : n + ' goals'} on this device now will be replaced.` : ''}</p>`
-: `<p class="title">${ui.said ? esc(ui.said) : 'Your goals live only on this device'}</p><p class="text">Save a file now and then. To move to another phone, open the file there from this same screen.</p>`}
-<div class="grow"></div>${ui.file ? `<button class="wide" data-act="replace">Use the backup</button>${quiet('Keep what is here', 'keepmine')}` : `<button class="wide" data-act="export" ${some ? '' : 'disabled'}>Save a backup file</button><label class="quiet" style="display:grid;place-items:center;cursor:pointer" tabindex="0" role="button" data-act="pick">Open a backup file<input type="file" class="sr" tabindex="-1" data-in="file" accept=".json,application/json"></label>${quiet('Back', 'back')}`}</section>`;
+${ui.file ? `<p class="title">${some ? 'Replace what is here?' : 'Import these goals?'}</p><p class="text">The file has ${ui.file.goals.length === 1 ? '1 goal' : ui.file.goals.length + ' goals'}.${some ? ` The ${n === 1 ? '1 goal' : n + ' goals'} on this device now will be replaced.` : ''}</p>`
+: `<p class="title">${ui.said ? esc(ui.said) : some ? 'Your goals live only on this device' : 'Bring your goals here'}</p><p class="text">${some ? 'Export a file now and then. To use them on another device, import the file there from this same screen.' : 'On your other device, open Goals, then the backup link at the bottom, and export. Send the file here and import it.'}</p>`}
+<div class="grow"></div>${ui.file ? `<button class="wide" data-act="replace">Import</button>${quiet('Cancel', 'keepmine')}` : `${some ? '<button class="wide" data-act="export">Export my goals</button>' : ''}<label class="${some ? 'quiet' : 'wide'} pickfile" tabindex="0" role="button" aria-label="Import from a file" data-act="pick">Import from a file<input type="file" class="sr" tabindex="-1" aria-hidden="true" data-in="file" accept=".json,application/json"></label>${quiet('Back', 'back')}`}</section>`;
 }
 
 /* Drawing: change only what differs, so motion and typing carry on --------------- */
@@ -187,8 +178,11 @@ function match(from, to) {
 }
 const app = document.getElementById('app');
 function draw() {
-  if (!data.goals.length && !['new', 'backup'].includes(ui.view)) ui = { view: 'new' };
-  const html = { today: todayScreen, new: newScreen, goals: goalsScreen, old: oldScreen, year: yearScreen, month: monthScreen, backup: backupScreen, daily: dailyScreen }[ui.view] || todayScreen;
+  if (!ready) return;
+  if (!data.goals.length && !['new', 'backup', 'welcome'].includes(ui.view)) ui = { view: 'new' };
+  if (!data.goals.length && ui.view === 'new' && !ui.draft && !welcomed()) ui = { view: 'welcome' };
+  if (data.goals.length && ui.view === 'welcome') ui = { view: 'today' };
+  const html = { today: todayScreen, new: newScreen, goals: goalsScreen, old: oldScreen, year: yearScreen, month: monthScreen, backup: backupScreen, daily: dailyScreen, welcome: welcomeScreen }[ui.view] || todayScreen;
   const t = document.createElement('template'); t.innerHTML = `<main id="app">${html()}</main>`;
   match(app, t.content.firstChild);
 }
@@ -219,6 +213,8 @@ const act = {
   old: (b) => go('old', { id: +b.dataset.id }),
   again: () => { save(E.restartGoal(data, ui.id, today)); go('today'); },
   drop: () => { if (!ui.sure) return set({ sure: true }); save(E.dropGoal(data, ui.id)); tell('Deleted'); go('goals'); },
+  start: () => { try { localStorage.setItem(WELCOMED, '1'); } catch {} ui = { view: 'new', met: true }; history.replaceState(ui, ''); draw(); scrollTo(0, 0); },
+  import: () => { history.replaceState(ui, ''); go('backup'); },
   daily: () => go('daily'),
   later: () => { const first = remind() === null; if (first) setRemind('no'); if (first || ui.sent) go('today'); else act.back(); },
   calendar: () => {
@@ -231,7 +227,7 @@ const act = {
   // Only the words "Open Dots" and the time go to Google, and only after this tap.
   google: () => { const r = reminder(); open(`https://calendar.google.com/calendar/render?action=TEMPLATE&text=Open+Dots&dates=${r.from}/${r.to}&recur=RRULE:FREQ%3DDAILY`, '_blank', 'noopener'); sent(r.at); },
   export: backup,
-  replace: () => { const file = ui.file; save(E.check(file)); trouble = ''; go('today'); tell('Backup opened'); },
+  replace: () => { const file = ui.file; save(E.check(file)); trouble = ''; go('today'); tell('Goals imported'); },
   keepmine: () => set({ file: null })
 };
 const ruleOver = (r) => ({ t: r.t, q: r.q, on: r.on, amt: r.amt, pre: r.pre, unit: r.unit, once: r.once, from: r.from });
@@ -247,8 +243,8 @@ async function backup() {
   try {
     if (touch && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
     else { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); }
-  } catch (e) { if (e.name !== 'AbortError') set({ said: 'The backup could not be saved. Try again.' }); return; }
-  save({ ...data, backedUp: today }); set({ said: 'Backup saved' });
+  } catch (e) { if (e.name !== 'AbortError') set({ said: 'The file could not be exported. Try again.' }); return; }
+  save({ ...data, backedUp: today }); set({ said: 'Exported' });
 }
 
 app.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) act[b.dataset.act]?.(b); });
@@ -274,12 +270,11 @@ app.addEventListener('change', async (e) => {
 });
 addEventListener('popstate', (e) => { ui = e.state?.view ? e.state : { view: 'today' }; if (ui.edit != null && !goal(ui.edit)) ui = { view: 'goals' }; draw(); });
 // Another tab changed something.
-addEventListener('storage', (e) => { if (e.key === KEY) { data = load(); cache = new Map(); draw(); } });
+addEventListener('storage', (e) => { if (e.key !== 'one-dot') return; const s = store.reread(); if (s) { adopt(s); draw(); } });
 // A new day begins, even if the app was left open.
 const tick = () => { const d = E.dayOf(new Date()); if (d !== today) { today = d; cache = new Map(); if (ui.view === 'today') { ui = { view: 'today' }; history.replaceState(ui, ''); } draw(); } };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 setInterval(tick, 30000);
 
-history.replaceState(ui, '');
-draw();
+store.load((s) => { adopt(s); draw(); }).then((s) => { adopt(s.data); trouble = s.trouble || ''; ready = true; draw(); history.replaceState(ui, ''); });
 if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});

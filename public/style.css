@@ -86,8 +86,13 @@ svg.i { display: block; margin: auto; width: 20px; height: 20px; fill: none; str
 .at { height: 60px; margin: 16px 0; padding: 0 20px; min-width: 168px; border-radius: 18px; background: #f4f4f3; text-align: center; font-size: 28px; font-weight: 500; letter-spacing: -0.02em; -webkit-appearance: none; appearance: none; }
 .at::-webkit-date-and-time-value { text-align: center; }
 .at::-webkit-calendar-picker-indicator { display: none; }
+.mark { width: 72px; height: 72px; margin: 12px 0 20px; border-radius: 50%; background: var(--dot); }
+.facts { width: 100%; max-width: 330px; margin: 20px 0 24px; text-align: left; font-size: 15px; }
+.facts dt { margin-top: 16px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+.facts dd { margin: 2px 0 0; color: var(--soft); text-wrap: pretty; }
 .tips { width: 100%; margin: 0; padding: 0; list-style: none; text-align: left; font-size: 15px; }
 .tips li { position: relative; padding: 6px 0 6px 20px; text-wrap: pretty; }
 .tips li::before { content: ''; position: absolute; left: 2px; top: 13px; width: 7px; height: 7px; border-radius: 50%; background: var(--dot); }
 @media (max-width: 350px) { .times button { font-size: 12px; } .quota p { min-width: 170px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.pickfile { position: relative; display: grid; place-items: center; cursor: pointer; }

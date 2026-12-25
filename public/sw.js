@@ -1,7 +1,7 @@
 // Keeps a copy of the app on the device so it opens without a connection.
 // Your goals are not in here: they live in the browser's own storage.
 const CACHE = 'one-dot';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'engine.js', 'manifest.webmanifest', 'fonts/geist.woff2', 'icons/180.png', 'icons/192.png', 'icons/512.png'];
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'engine.js', 'store.js', 'manifest.webmanifest', 'fonts/geist.woff2', 'icons/180.png', 'icons/192.png', 'icons/512.png'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
