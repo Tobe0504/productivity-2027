@@ -1,0 +1,6 @@
+{
+  // Cloudflare: serves the public folder as it is. The name must match the project name in the dashboard.
+  "name": "productivity-2027",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" }
+}

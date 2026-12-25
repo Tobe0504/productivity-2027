@@ -1,0 +1,127 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as E from '../public/engine.js';
+
+const TODAY = E.num(2027, 1, 16); // Tuesday 16 February 2027
+const make = (text, today = TODAY, s = E.empty()) => { const p = E.parse(text, {}, today); return E.addGoal(s, p.name, p.rule); };
+
+test('periods line up with the calendar', () => {
+  assert.equal(E.weekday(TODAY), 1);
+  assert.deepEqual(E.period(1, TODAY), [TODAY - 1, TODAY + 5]);
+  assert.deepEqual(E.period(2, TODAY), [E.num(2027, 1, 1), E.num(2027, 1, 28)]);
+  assert.deepEqual(E.period(3, E.num(2027, 11, 31)), [E.num(2027, 9, 1), E.num(2027, 11, 31)]);
+  assert.deepEqual(E.period(4, E.num(2028, 6, 1)), [E.num(2028, 6, 1), E.num(2028, 11, 31)]);
+  assert.deepEqual(E.period(2, E.num(2028, 1, 29)), [E.num(2028, 1, 1), E.num(2028, 1, 29)]);
+});
+
+test('plain words become goals', () => {
+  for (const [text, name, often] of [
+    ['Run 3 times a week', 'Run', '3 times a week'],
+    ['Run 5 km 3 times a week', 'Run 5 km', '3 times a week'],
+    ['Asleep by 11 every night', 'Asleep by 11', 'Every day'],
+    ['Read 15 pages every day', 'Read 15 pages', 'Every day'],
+    ['read 24 books this year', 'Read', '24 books this year'],
+    ['Save ₦1.5m this year', 'Save', '₦1.5m this year'],
+    ['Save 600k this year', 'Save', '600k this year'],
+    ['Save $50 a week', 'Save', '$50 a week'],
+    ['Cycle 1,000 km this year', 'Cycle', '1,000 km this year'],
+    ['Run 500 km', 'Run', '500 km a year'],
+    ['Send money home once a month', 'Send money home', 'Once a month'],
+    ['See the dentist this half', 'See the dentist', 'Once this half-year'],
+    ['Write 20,000 words this quarter', 'Write', '20k words this quarter'],
+    ['Call mum every Sunday', 'Call mum', 'Every Sunday'],
+    ['Gym on Monday and Thursday', 'Gym', 'Mon, Thu'],
+    ['Read 15 pages every weekday', 'Read 15 pages', 'Weekdays'],
+    ['Gym twice a week', 'Gym', 'Twice a week'],
+    ['Pray', 'Pray', 'Every day'],
+    ['Meditate for half an hour every day', 'Meditate for half an hour', 'Every day'],
+    ['Run 5k every day', 'Run 5k', 'Every day']
+  ]) { const p = E.parse(text, {}, TODAY); assert.equal(p.name, name, text); assert.equal(E.often(p.rule, TODAY), often, text); }
+});
+
+test('a goal set in late December starts in January', () => {
+  const dec = E.num(2026, 11, 25), jan = E.num(2027, 0, 1);
+  for (const text of ['Save ₦1.5m this year', 'Run 500 km in 2027', 'Read 24 books next year']) assert.equal(E.parse(text, {}, dec).rule.from, jan, text);
+  assert.equal(E.often(E.parse('Run 500 km in 2027', {}, dec).rule, dec), '500 km in 2027');
+  assert.equal(E.nextStart(0, dec), jan);
+  assert.equal(E.parse('Pray every day', {}, dec).rule.from, dec);
+  const s = make('Run 500 km in 2027', dec);
+  assert.deepEqual(E.dayView(s, dec), { due: [], wait: [], did: 0, f: null });
+  assert.equal(E.active(s.goals[0], jan), true);
+  assert.equal(E.active(s.goals[0], E.num(2028, 0, 1)), false);
+});
+
+test('weekly goals wait until waiting would put you behind', () => {
+  const mon = TODAY - 1; let s = make('Run 3 times a week', mon);
+  const due = [0, 1, 2, 3, 4, 5, 6].map((i) => E.owed(s, s.goals[0], mon + i));
+  assert.deepEqual(due, [0, 1, 1, 2, 2, 2, 3]);
+  s = E.setLog(s, 1, mon, 1);
+  assert.equal(E.owed(s, s.goals[0], mon + 1), 0);
+  for (const d of [2, 4]) s = E.setLog(s, 1, mon + d, 1);
+  assert.equal(E.owed(s, s.goals[0], mon + 6), 0);
+  assert.equal(E.owed(s, s.goals[0], mon + 8), 1, 'a new week starts again');
+});
+
+test('a goal added midweek asks only for what is left', () => {
+  const fri = TODAY + 3, s = make('Run 3 times a week', fri);
+  assert.equal(E.progress(s, s.goals[0], fri).q, 1);
+  assert.equal(E.progress(s, s.goals[0], fri + 3).q, 3);
+});
+
+test('set days show only on those days', () => {
+  const s = make('Gym on Monday and Thursday', TODAY);
+  assert.deepEqual([0, 1, 2, 3, 6].map((i) => E.owed(s, s.goals[0], TODAY + i)), [0, 0, 1, 0, 1]);
+});
+
+test('monthly goals surface near the end', () => {
+  const a = E.num(2027, 2, 1), s = make('Send money home once a month', a);
+  assert.equal(E.owed(s, s.goals[0], a + 14), 0);
+  assert.equal(E.owed(s, s.goals[0], a + 30), 1);
+});
+
+test('small yearly amounts do not nag', () => {
+  const jan = E.num(2027, 0, 1); let s = make('Read 24 books this year', jan);
+  assert.equal(E.owed(s, s.goals[0], jan), 0);
+  assert.ok(E.owed(s, s.goals[0], jan + 14) > 0);
+  s = E.setLog(s, 1, jan + 14, 1);
+  assert.equal(E.owed(s, s.goals[0], jan + 15), 0);
+});
+
+test('doing something early never shrinks the dot', () => {
+  let s = make('Pray', TODAY - 1); s = make('Read 15 pages every day', TODAY - 1, s); s = make('See the dentist this half', TODAY - 1, s);
+  s = E.setLog(s, 1, TODAY, 1); const before = E.dayView(s, TODAY).f;
+  s = E.setLog(s, 3, TODAY, 1); assert.ok(E.dayView(s, TODAY).f >= before);
+});
+
+test('changing, stopping and restarting never rewrites the past', () => {
+  const start = TODAY - 40; let s = make('Pray', start); s = make('Run 3 times a week', start, s);
+  for (let d = start; d < TODAY; d += 2) { s = E.setLog(s, 1, d, 1); if (d % 3 === 0) s = E.setLog(s, 2, d, 1); }
+  const past = () => Array.from({ length: 40 }, (_, i) => E.dayView(s, start + i).f), was = past();
+  s = E.changeGoal(s, 2, 'Run', { ...s.goals[1].rules[0], q: 5 }, TODAY); assert.deepEqual(past(), was);
+  s = E.changeGoal(s, 1, 'Pray', { ...E.parse('Pray once a month', {}, TODAY).rule }, TODAY); assert.deepEqual(past(), was);
+  s = E.stopGoal(s, 2, TODAY); assert.deepEqual(past(), was); assert.equal(E.active(s.goals[1], TODAY), false);
+  s = E.restartGoal(s, 2, TODAY + 10); assert.deepEqual(past(), was);
+  assert.equal(E.active(s.goals[1], TODAY + 5), false); assert.equal(E.active(s.goals[1], TODAY + 10), true);
+  s = E.addGoal(s, 'New', E.parse('New every day', {}, TODAY).rule); assert.deepEqual(past(), was);
+});
+
+test('scores ignore days with nothing needed, and today until it is complete', () => {
+  let s = make('Pray', TODAY - 3); s = E.setLog(s, 1, TODAY - 3, 1); s = E.setLog(s, 1, TODAY - 2, 1);
+  assert.equal(E.score(s, TODAY - 30, TODAY, TODAY), 67);
+  s = E.setLog(s, 1, TODAY, 1); assert.equal(E.score(s, TODAY - 30, TODAY, TODAY), 75);
+  assert.equal(E.score(E.empty(), TODAY - 9, TODAY, TODAY), null);
+});
+
+test('history has one cell for each period', () => {
+  const mon = TODAY - 1; let s = make('Run twice a week', mon - 21);
+  s = E.setLog(s, 1, mon - 21, 1); s = E.setLog(s, 1, mon - 14, 1); s = E.setLog(s, 1, mon - 12, 1);
+  const h = E.history(s, s.goals[0], TODAY);
+  assert.deepEqual(h.slice(0, 4).map((c) => [c.kind, c.f]), [['past', 0.5], ['past', 1], ['past', 0], ['now', 0]]);
+  assert.equal(h.length, 13);
+});
+
+test('a backup survives the round trip, and other files are refused', () => {
+  let s = make('Save ₦1.5m this year'); s = make('Gym on Monday and Thursday', TODAY, s); s = E.setLog(s, 1, TODAY, 47250.5);
+  assert.deepEqual(E.check(JSON.parse(JSON.stringify(s))), s);
+  for (const x of [null, {}, [], { v: 2 }, { v: 1, goals: [{}], log: {} }, { v: 1, goals: [], log: { x: {} } }]) assert.throws(() => E.check(x));
+});
