@@ -37,7 +37,7 @@ function row(g, day) {
   const p = E.progress(data, g, day), { r } = p, all = p.before + p.today, span = E.W[r.t], owe = E.owed(data, g, day), now = day === today;
   const note = r.t === 0 ? '' : r.amt ? (p.today ? `${E.fmt(r, all, true)} of ${E.fmt(r, p.q)}` : all >= p.q ? `All ${E.fmt(r, p.q)} done` : owe ? `${E.fmt(r, Math.ceil(owe))} to catch up` : `On pace for ${E.fmt(r, p.q)}`)
     : all >= p.q ? `Done for ${now ? 'this' : 'that'} ${span}` : r.on || p.q > 1 ? `${all} of ${p.q} ${now ? 'this' : 'that'} ${span}` : `By ${E.say(p.b)}`;
-  if (r.amt && p.today) return `<div class="row counted"><button class="step" data-act="less" data-id="${g.id}" aria-label="Less">${LESS}</button><div class="stack"><div class="amount"><button class="goal" aria-pressed="true" data-act="tap" data-id="${g.id}">${esc(g.name)}</button>${esc(r.pre)}<input data-in="amount" data-id="${g.id}" inputmode="decimal" autocomplete="off" aria-label="${esc(g.name)}${r.unit ? ', ' + esc(r.unit) : ''}" style="width:${String(p.today).length + 2}ch" value="${p.today}">&nbsp;${esc(r.unit)}</div><span class="small soft">${esc(note)}</span></div><button class="step" data-act="more" data-id="${g.id}" aria-label="More">${PLUS}</button></div>`;
+  if (r.amt && p.today) return `<div class="row counted"><button class="step" data-act="less" data-id="${g.id}" aria-label="Less">${LESS}</button><div class="stack"><div class="amount"><button class="goal" aria-pressed="true" data-act="tap" data-id="${g.id}">${esc(g.name)}</button>${esc(r.pre)}<input data-in="amount" data-id="${g.id}" inputmode="decimal" autocomplete="off" aria-label="${esc(g.name)}${r.unit ? ', ' + esc(r.unit) : ''}" style="width:${String(p.today).length + 2}ch" value="${p.today}">&nbsp;${esc(r.unit)}</div><span class="soft">${esc(note)}</span></div><button class="step" data-act="more" data-id="${g.id}" aria-label="More">${PLUS}</button></div>`;
   return `<div class="row"><button class="goal" aria-pressed="${p.today > 0}" data-act="tap" data-id="${g.id}">${esc(g.name)}${note ? `<span>${esc(note)}</span>` : ''}</button></div>`;
 }
 
@@ -55,7 +55,7 @@ function todayScreen() {
 <div class="sky" role="img" aria-label="${words}"><div class="dot" style="transform:scale(${size.toFixed(3)})"></div></div>
 ${list.length ? `<div class="list">${list.map((g) => row(g, day)).join('')}</div>` : `<p class="title" style="margin-bottom:8px">${v.wait.length ? `Nothing needed ${now ? 'today' : 'that day'}` : next ? 'Not started yet' : 'No goals on this day'}</p>${!v.wait.length && next ? `<p class="soft" style="margin-bottom:16px">${esc(next.name)} starts ${E.say(next.rules[0].from)}</p>` : ''}`}
 ${rest.length ? quiet(showWait ? (now ? 'Back to today' : 'Back to that day') : open.length ? `${open.length} can wait` : `${rest.length} already done`, 'wait') : ''}
-${first < today || !now ? `<div class="days" role="group" aria-label="Last seven days">${Array.from({ length: 7 }, (_, i) => { const d = today - 6 + i, f = fill(d), w = f === null ? 5 : 6 + f * 18; return `<button data-act="day" data-day="${d}" aria-label="${E.say(d, LONG)}" aria-current="${d === day ? 'date' : 'false'}"><i style="width:${w}px;height:${w}px;background:${d === day ? '#1a1a1a' : f ? 'var(--dot)' : f === null ? '#d3d3d0' : '#8c8c8c'}"></i></button>`; }).join('')}</div>` : ''}
+${first < today || !now ? `<div class="days" role="group" aria-label="Last seven days">${Array.from({ length: 7 }, (_, i) => { const d = today - 6 + i, f = fill(d), w = f === null ? 4 : 5 + f * 13; return `<button data-act="day" data-day="${d}" aria-label="${E.say(d, LONG)}" aria-current="${d === day ? 'date' : 'false'}"><i style="width:${w}px;height:${w}px;background:${d === day ? '#1a1a1a' : f ? 'var(--dot)' : f === null ? '#d3d3d0' : '#8c8c8c'}"></i></button>`; }).join('')}</div>` : ''}
 ${now ? (fill(today - 1) === 0 ? quiet('Yesterday is empty. Fill it in', 'day', `data-day="${today - 1}"`) : '') : quiet('Go to today', 'today')}
 <div class="grow"></div>${nav('Goals', 'goals')}</section>`;
 }
@@ -79,11 +79,11 @@ function newScreen() {
   const press = (on) => `aria-pressed="${on}"`;
   return `<section class="screen" data-key="new">${alert()}
 <h1 class="head">${editing ? 'Change goal' : data.goals.length ? 'New goal' : 'What do you want to keep doing?'}</h1>
-<input class="type" style="font-size:${draft.length > 30 ? 18 : draft.length > 20 ? 22 : 28}px" data-in="draft" aria-label="Your goal" placeholder="Type a goal" value="${esc(draft)}" maxlength="120" autocomplete="off" autocapitalize="sentences" enterkeyhint="done">
+<input class="type${draft.length > 32 ? ' long' : ''}" data-in="draft" aria-label="Your goal" placeholder="Type a goal" value="${esc(draft)}" maxlength="120" autocomplete="off" autocapitalize="sentences" enterkeyhint="done">
 ${blank ? `<p class="soft">Say how often, if you know.</p>
-${!data.goals.length && isApple && !installed() ? `<div class="note" style="margin-top:16px">Add this to your Home Screen before you start: tap Share (it may be under •••), then Add to Home Screen. Safari can clear a website’s data after a week without a visit.</div>` : ''}
-<p class="small soft" style="margin:20px 0 2px">Or start from one of these</p>${IDEAS.map((t) => `<button class="idea" data-act="idea" data-text="${esc(t)}">${esc(t)}</button>`).join('')}<div class="grow"></div>`
-: `<div class="times" role="group" aria-label="Timeline">${E.T.map((t, i) => `<button data-act="time" data-t="${i}" ${press(i === r.t)}><b><i style="width:${[8, 13, 19, 26, 33, 40][i]}px;height:${[8, 13, 19, 26, 33, 40][i]}px"></i></b>${t}</button>`).join('')}</div>
+${!data.goals.length && isApple && !installed() ? `<div class="note" style="margin-top:12px">Add this to your Home Screen before you start: tap Share (it may be under •••), then Add to Home Screen. Safari can clear a website’s data after a week without a visit.</div>` : ''}
+<p class="soft" style="margin:14px 0 0">Or start from one of these</p>${IDEAS.map((t) => `<button class="idea" data-act="idea" data-text="${esc(t)}">${esc(t)}</button>`).join('')}<div class="grow"></div>`
+: `<div class="times" role="group" aria-label="Timeline">${E.T.map((t, i) => `<button data-act="time" data-t="${i}" ${press(i === r.t)}><b><i style="width:${[6, 10, 14, 19, 24, 29][i]}px;height:${[6, 10, 14, 19, 24, 29][i]}px"></i></b>${t}</button>`).join('')}</div>
 <div class="quota">${r.t ? `<button class="step" data-act="fewer" aria-label="Less">${LESS}</button>` : ''}<p>${esc(E.often(r, today))}</p>${r.t ? `<button class="step" data-act="extra" aria-label="More">${PLUS}</button>` : ''}</div>
 <div class="pick" role="group" aria-label="Repeat"><button data-act="once" data-v="" ${press(!r.once)}>Repeats</button><button data-act="once" data-v="1" ${press(r.once)}>Just once</button></div>
 ${begun ? '' : `<div class="pick" role="group" aria-label="Start"><button data-act="from" data-d="${today}" ${press(r.from <= today)}>Start now</button><button data-act="from" data-d="${ahead}" ${press(r.from > today)}>Start ${at}</button></div>`}
@@ -96,13 +96,17 @@ const dots = (cells) => { let out = ''; cells.forEach((c, i) => { const x = 11 +
   if (now) out += `<circle cx="${x}" cy="15" r="10" fill="#ffe0d1"/>`;
   if (c.kind === 'next' || c.f === null) out += `<circle cx="${x}" cy="15" r="1.5" fill="#d3d3d0"/>`; else if (c.f || !now) out += `<circle cx="${x}" cy="15" r="${c.f ? r : 1.5}" fill="${c.f ? 'var(--dot)' : '#8c8c8c'}"/>`; });
   return `<svg viewBox="0 0 342 30" aria-hidden="true">${out}</svg>`; };
+/** The latest seven periods, small enough to sit beside the name. */
+const recent = (cells) => { const at = cells.findIndex((c) => c.kind === 'now'), end = at < 0 ? cells.length : at + 1, last = cells.slice(Math.max(0, end - 7), end);
+  return `<svg viewBox="0 0 91 13" aria-hidden="true">${last.map((c, i) => { const x = 6.5 + (7 - last.length + i) * 13, now = c.kind === 'now';
+    return (now ? `<circle cx="${x}" cy="6.5" r="5.5" fill="#ffe0d1"/>` : '') + (c.f ? `<circle cx="${x}" cy="6.5" r="${1.5 + c.f * 4}" fill="var(--dot)"/>` : now ? '' : `<circle cx="${x}" cy="6.5" r="1.5" fill="${c.f === null ? '#d3d3d0' : '#8c8c8c'}"/>`); }).join('')}</svg>`; };
 function goalsScreen() {
   const old = data.goals.filter((g) => E.finished(g, today)), live = data.goals.filter((g) => !old.includes(g)).sort((a, b) => a.rules.at(-1).t - b.rules.at(-1).t);
   const item = (g, act, cls = '') => { const r = E.ruleAt(g, g.rules[0].from > today ? g.rules[0].from : today), how = act === 'old' ? 'Finished' : r.from > today && !r.once ? `${E.often(r, today)}, from ${E.say(r.from)}` : E.often(r, today);
-    return `<button class="item ${cls}" data-act="${act}" data-id="${g.id}"><span><strong>${esc(g.name)}</strong><em>${esc(how)}</em></span>${dots(E.history(data, g, today))}</button>`; };
+    return `<button class="item ${cls}" data-act="${act}" data-id="${g.id}"><span><strong>${esc(g.name)}</strong><em>${esc(how)}</em></span>${g.rules[0].from > today ? '' : recent(E.history(data, g, today))}</button>`; };
   const kept = data.backedUp === null ? 'Not backed up yet' : `Backed up ${today === data.backedUp ? 'today' : E.say(data.backedUp)}`;
   return `<section class="screen fixed" data-key="goals">${alert()}<h1 class="head">Goals</h1><div class="scroll">${live.map((g) => item(g, 'edit')).join('') || '<p class="soft" style="margin-top:30px">No goals right now.</p>'}
-${old.length ? `<h2 class="sub">Finished</h2>${old.map((g) => item(g, 'old', 'old')).join('')}` : ''}<div class="pick" style="margin:8px 0">${quiet(/^\d/.test(remind() || '') ? `Reminder at ${remind()}` : 'Daily reminder', 'daily')}${quiet(kept, 'backup')}</div></div>${nav('Today', 'today')}</section>`;
+${old.length ? `<h2 class="sub">Finished</h2>${old.map((g) => item(g, 'old', 'old')).join('')}` : ''}<div class="links">${quiet(/^\d/.test(remind() || '') ? `Reminder at ${remind()}` : 'Daily reminder', 'daily')}${quiet(kept, 'backup')}</div></div>${nav('Today', 'today')}</section>`;
 }
 function oldScreen() {
   const g = goal(ui.id); if (!g) return goalsScreen();
@@ -122,7 +126,7 @@ ${now ? `<div class="scores" aria-label="How much you kept">${bar.join('')}</div
 }
 function monthScreen() {
   const [a, b] = E.period(2, ui.day), lead = E.weekday(a);
-  const cell = (d) => { const f = d > today ? null : fill(d), w = f === null ? 5 : 6 + f * 24; return `<button data-act="day" data-day="${d}" aria-label="${E.say(d, LONG)}${f === null ? '' : ', ' + Math.round(f * 100) + '%'}" ${d > today ? 'disabled' : ''}><b><i style="width:${w}px;height:${w}px;background:${f ? 'var(--dot)' : f === 0 ? '#8c8c8c' : '#d3d3d0'}"></i></b>${d - a + 1}</button>`; };
+  const cell = (d) => { const f = d > today ? null : fill(d), w = f === null ? 4 : 5 + f * 17; return `<button data-act="day" data-day="${d}" aria-label="${E.say(d, LONG)}${f === null ? '' : ', ' + Math.round(f * 100) + '%'}" ${d > today ? 'disabled' : ''}><b><i style="width:${w}px;height:${w}px;background:${f ? 'var(--dot)' : f === 0 ? '#8c8c8c' : '#d3d3d0'}"></i></b>${d - a + 1}</button>`; };
   const n = E.score(data, a, b, today, fill);
   return `<section class="screen" data-key="month"><h1 class="head">${E.say(a, { month: 'long', year: 'numeric' })}</h1><p class="title">${n === null ? 'Nothing to count yet' : `You kept ${n}%`}</p><p class="text" style="margin:4px 0 12px">Tap a day to see it or fix it.</p><div class="cal">${'<span></span>'.repeat(lead)}${Array.from({ length: b - a + 1 }, (_, i) => cell(a + i)).join('')}</div><div class="grow"></div>${quiet('Back', 'back')}</section>`;
 }
@@ -139,7 +143,7 @@ function dailyScreen() {
 <input class="at" type="time" data-in="at" aria-label="Reminder time" value="${esc(at)}" required>
 <button class="wide" data-act="${isApple ? 'calendar' : 'google'}">${isApple ? 'Add to Calendar' : 'Add to Google Calendar'}</button>
 ${quiet(isApple ? 'Use Google Calendar instead' : 'Use another calendar', isApple ? 'google' : 'calendar')}
-${had && !ui.sent ? '<p class="small soft">If you are changing the time, delete the old reminder from your calendar.</p>' : ''}
+${had && !ui.sent ? '<p class="soft">If you are changing the time, delete the old reminder from your calendar.</p>' : ''}
 <h2 class="sub">What helps</h2><ul class="tips">${tips.map((t) => `<li>${t}</li>`).join('')}</ul>
 <div class="grow"></div>${quiet(had || set === 'no' ? 'Done' : 'Not now', 'later')}</section>`;
 }
