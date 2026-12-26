@@ -42,6 +42,11 @@ svg.lit { stroke: var(--dot); fill: var(--tint); }
 .goal > span { flex: 1; min-width: 0; }
 .goal strong { display: block; font-weight: 500; overflow-wrap: anywhere; }
 .goal em { display: block; font: 400 13px/1.35 Geist, system-ui, sans-serif; letter-spacing: 0; color: var(--soft); }
+.letter { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: #ececea; color: #555; font-size: 11px; line-height: 1; font-weight: 600; letter-spacing: 0; }
+.typing .letter { width: 24px; height: 24px; font-size: 13px; background: var(--tint); color: var(--tint-ink); } .badge .letter { margin: auto; background: none; color: inherit; font-size: 20px; }
+/* With many goals the list gets the room and the dot steps back. */
+.many .grow { flex: 0; } .many .sky { flex: 0 0 72px; min-height: 72px; } .many .dot { width: 64px; height: 64px; }
+.many .list { flex: 1 1 0; margin-top: 6px; padding-bottom: 14px; -webkit-mask-image: linear-gradient(#000 calc(100% - 20px), transparent); mask-image: linear-gradient(#000 calc(100% - 20px), transparent); }
 .check { flex: none; display: grid; width: 22px; height: 22px; border-radius: 50%; border: 1.6px solid #cfcfcc; color: transparent; transition: background 180ms, border-color 180ms; }
 .check svg.i { width: 14px; height: 14px; stroke-width: 2.6; }
 [aria-pressed=true] > .check, .check.on { background: var(--dot); border-color: var(--dot); color: #fff; }
@@ -70,9 +75,11 @@ svg.lit { stroke: var(--dot); fill: var(--tint); }
 .opt { width: 100%; min-height: 44px; display: flex; align-items: center; }
 .opt svg.i { margin: 0; color: var(--soft); } .opt .step svg.i { margin: auto; color: inherit; }
 .opt p { flex: 1; padding-left: 12px; text-align: left; font-weight: 500; }
-.opt > button:not(.step) { min-height: 40px; padding: 0 12px; color: var(--soft); border-radius: 20px; }
-.opt > button:not(.step)[aria-pressed=true] { background: #f4f4f3; color: var(--ink); }
-.opt svg.i + button { margin-left: 8px; }
+.opt button:not(.step) { min-height: 40px; padding: 0 12px; color: var(--soft); border-radius: 20px; }
+.opt button:not(.step)[aria-pressed=true] { background: #f4f4f3; color: var(--ink); }
+.opt svg.i + button, .opt svg.i + div { margin-left: 8px; }
+.opt > div { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; }
+.opt > div { min-height: 44px; align-items: center; } .opt:has(> div) { align-items: flex-start; } .opt:has(> div) > svg.i { margin-top: 12px; }
 .plan { width: 100%; min-height: 38px; margin: 6px 0 14px; color: var(--soft); text-align: left; text-wrap: pretty; }
 
 .scroll { flex: 1; min-height: 0; width: calc(100% + 40px); padding: 0 20px; overflow-y: auto; overscroll-behavior: contain; }
@@ -141,5 +148,5 @@ svg.lit { stroke: var(--dot); fill: var(--tint); }
 @keyframes pop { from { transform: scale(0.6); } 60% { transform: scale(1.08); } }
 @keyframes fill { from { width: 0; } }
 @keyframes fly { from { transform: rotate(var(--a)) translateY(0); opacity: 0; } }
-@media (max-width: 350px) { .times button { font-size: 12px; } .chip .bar { width: 28px; } .opt > button:not(.step) { padding: 0 9px; } .marks li > i { width: 34px; height: 34px; } }
+@media (max-width: 350px) { .times button { font-size: 12px; } .chip .bar { width: 28px; } .opt button:not(.step) { padding: 0 9px; } .marks li > i { width: 34px; height: 34px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
