@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as E from '../public/v4/engine.js';
+import * as E from '../public/v5/engine.js';
 
 const TODAY = E.num(2027, 1, 16); // Tuesday 16 February 2027
 const make = (text, today = TODAY, s = E.empty()) => { const p = E.parse(text, {}, today); return E.addGoal(s, p.name, p.rule); };
