@@ -96,7 +96,6 @@ svg.lit { stroke: var(--dot); fill: var(--tint); }
 .item .past { flex: none; width: 91px; height: 13px; }
 .old strong { color: var(--soft); }
 .sub { width: 100%; margin: 14px 0 2px; text-align: left; font-weight: 500; color: var(--soft); }
-.links { display: flex; flex-wrap: wrap; margin: 6px 0 0 -10px; }
 
 .months { width: 100%; }
 .months button { display: block; width: 100%; height: 30px; border-radius: 8px; }
@@ -159,6 +158,8 @@ svg.lit { stroke: var(--dot); fill: var(--tint); }
 .choice { width: 100%; min-height: 64px; display: flex; align-items: center; gap: 14px; text-align: left; } .choice span { flex: 1; min-width: 0; }
 .choice b { flex: none; width: 44px; height: 44px; display: grid; border-radius: 50%; background: var(--tint); color: var(--tint-ink); }
 .choice strong { display: block; font-size: 16px; line-height: 1.3; font-weight: 500; letter-spacing: -0.01em; } .choice em { font-style: normal; color: var(--soft); } .choice > svg.i { margin: 0; color: var(--dot); stroke-width: 2.2; }
+.more { margin-top: 8px; padding-top: 8px; border-top: 1px solid #efefed; }
+.small { min-height: 46px; } .small > svg.i { width: 44px; height: 20px; color: var(--soft); stroke-width: 1.6; } .small strong { flex: 1; }
 [data-key=choose] .note { margin-top: 14px; }
 @keyframes rise { from { transform: translateY(100%); } } @keyframes dim { from { opacity: 0; } }
 

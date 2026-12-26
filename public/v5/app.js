@@ -8,9 +8,14 @@ const REMIND = 'one-dot-remind', WELCOMED = 'one-dot-welcomed';
 const remind = () => { try { return localStorage.getItem(REMIND); } catch { return 'no'; } };
 const setRemind = (v) => { try { localStorage.setItem(REMIND, v); } catch {} };
 
+// Someone who skipped the reminder is offered it once more, when they have a few days to protect.
+const TWICE = 'one-dot-remind-twice', AGAIN_AT = 3; let twice = false;
+const offeredTwice = () => { twice = true; try { localStorage.setItem(TWICE, '1'); } catch {} };
+const offered = () => { try { return twice || localStorage.getItem(TWICE) === '1'; } catch { return twice; } };
+
 let data = E.empty(), cache = new Map(), ready = false, settled = false, began = false;
 let today = E.dayOf(new Date());
-let ui = history.state?.view ? history.state : { view: 'today' };
+let ui = history.state?.view && !history.state.again ? history.state : { view: 'today' };
 const adopt = (s) => { data = s; cache = new Map(); };
 const FULL = 'This device is not letting the app save. Free up some space, or leave private browsing.';
 const save = (s) => { adopt(s); store.save(s, (ok) => { const was = trouble; if (!ok) trouble = FULL; else if (trouble === FULL) trouble = ''; if (trouble !== was) draw(); }); };
@@ -45,12 +50,15 @@ const MENU = () => { const n = new Set(E.questions(data, today).map((q) => q.h.i
   return `<button class="tool menu${n ? ' waiting' : ''}" data-act="menu" aria-haspopup="dialog" aria-label="Menu${n ? ', a habit has a question for you' : ''}">${icon('menu')}</button>`; };
 const choice = (act, i, title, note, here = false) => `<button class="choice" data-act="${act}"${here ? ' aria-current="page"' : ''}><b>${icon(i)}</b><span><strong>${title}</strong><em>${note}</em></span>${here ? icon('tick') : ''}</button>`;
 const KINDS = () => choice('new', 'goals', 'Something to keep doing', 'Read, run, save, pray') + choice('stay', 'avoid', 'Something to stay away from', 'Junk food, scrolling, late nights');
+const small = (act, i, title, note) => `<button class="choice small" data-act="${act}">${icon(i)}<strong>${title}</strong><em>${note}</em></button>`;
+const kept = () => data.backedUp === null ? 'Not backed up yet' : today === data.backedUp ? 'Today' : E.say(data.backedUp);
 /** What slides up from the bottom, for the plus and for the menu. */
 function sheet() {
   if (!ui.sheet) return '';
   const v = E.dayView(data, today), live = data.habits.filter((h) => h.ended == null).length, asks = E.questions(data, today).length;
   return `<div class="veil" data-act="shut"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${ui.sheet === 'menu' ? 'Menu' : 'What do you want to add?'}">${ui.sheet === 'menu'
     ? choice('today', 'goals', 'Goals', !data.goals.length ? 'None yet' : v.due.length ? `${v.did} of ${v.due.length} done today` : 'Nothing needed today', ui.view === 'today') + choice('habits', 'avoid', 'Habits', asks ? 'How was yesterday?' : live ? `Staying away from ${live}` : 'None yet', ui.view === 'habits')
+      + `<div class="more">${small('daily', 'bell', 'Daily reminder', /^\d/.test(remind() || '') ? remind() : 'Off')}${small('backup', 'shield', 'Backup', kept())}${isPhone && !installed() ? small('install', 'phone', 'Add to Home Screen', '') : ''}</div>`
     : `<h2 class="sub">What do you want to add?</h2>${KINDS()}`}</div>`;
 }
 const days = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
@@ -231,7 +239,7 @@ function landmarkScreen() {
 <h1 class="big">${mark} days</h1><p class="title">Landmark reached</p>
 <p class="text">You opened Dots ${n} days in a row.</p>
 <div class="toward"><p><strong>Next landmark</strong><span>${days(next - n)} to go</span></p>${bar(n, next)}<p><span>${days(n)}</span><span>${days(next)}</span></p></div>
-<div class="grow"></div><button class="wide" data-act="onward">Keep going</button></section>`;
+<div class="grow"></div><button class="wide" data-act="onward">Keep going</button>${data.backedUp === null || today - data.backedUp > 30 ? quiet(icon('shield') + 'Back up what you have so far', 'guard') : ''}</section>`;
 }
 
 function welcomeScreen() {
@@ -284,9 +292,8 @@ function goalsScreen() {
   const old = data.goals.filter((g) => E.finished(g, today)), live = data.goals.filter((g) => !old.includes(g)).sort((a, b) => a.rules.at(-1).t - b.rules.at(-1).t);
   const item = (g, act, cls = '') => { const r = E.ruleAt(g, g.rules[0].from > today ? g.rules[0].from : today), how = act === 'old' ? 'Finished' : r.from > today && !r.once ? `${E.often(r, today)}, from ${E.say(r.from)}` : E.often(r, today);
     return `<button class="item ${cls}" data-act="${act}" data-id="${g.id}">${mark(g.name, g.icon)}<span><strong>${esc(g.name)}</strong><em>${esc(how)}</em></span>${g.rules[0].from > today ? '' : recent(E.history(data, g, today))}</button>`; };
-  const kept = data.backedUp === null ? 'Not backed up yet' : `Backed up ${today === data.backedUp ? 'today' : E.say(data.backedUp)}`;
   return `<section class="screen fixed" data-key="goals">${alert()}${top('Goals')}<div class="scroll">${live.map((g, i) => { const t = g.rules.at(-1).t; return (live.length > 8 && t !== live[i - 1]?.rules.at(-1).t ? `<h2 class="sub">${GROUP[t]}</h2>` : '') + item(g, 'edit'); }).join('') || '<p class="soft" style="margin-top:30px">No goals right now.</p>'}
-${old.length ? `<h2 class="sub">Finished</h2>${old.map((g) => item(g, 'old', 'old')).join('')}` : ''}<div class="links">${quiet(icon('bell') + (/^\d/.test(remind() || '') ? `Reminder at ${remind()}` : 'Daily reminder'), 'daily')}${quiet(icon('shield') + kept, 'backup')}${isPhone && !installed() ? quiet(icon('phone') + 'Add to Home Screen', 'install') : ''}</div></div>${nav('goals')}</section>`;
+${old.length ? `<h2 class="sub">Finished</h2>${old.map((g) => item(g, 'old', 'old')).join('')}` : ''}</div>${nav('goals')}</section>`;
 }
 function oldScreen() {
   const g = goal(ui.id); if (!g) return goalsScreen();
@@ -322,14 +329,14 @@ function dailyScreen() {
     installed() ? 'Keep the Dots icon on your first Home Screen.' : 'Add Dots to your Home Screen, so it is always in sight.',
     'Missed a goal? Fill it in the next day. A streak only counts days you open Dots.'];
   return `<section class="screen" data-key="daily">${top('Daily reminder')}<div class="badge">${icon('alarm')}</div>
-<p class="title">${ui.sent ? 'Saved it in your calendar?' : 'Open Dots every day'}</p>
-<p class="text">${ui.sent ? 'Then you are set. If not, tap the button again.' : 'It only works if you show up daily. It takes a minute, so pick a time you are always free.'}</p>
+<p class="title">${ui.sent ? 'Saved it in your calendar?' : ui.again ? `${E.streak(data, today).n} days in a row` : 'Open Dots every day'}</p>
+<p class="text">${ui.sent ? 'Then you are set. If not, tap the button again.' : ui.again ? 'A daily reminder helps you keep it going. Pick a time you are always free.' : 'It only works if you show up daily. It takes a minute, so pick a time you are always free.'}</p>
 <input class="at" type="time" data-in="at" aria-label="Reminder time" value="${esc(at)}" required>
 <button class="wide" data-act="${isApple ? 'calendar' : 'google'}">${isApple ? 'Add to Calendar' : 'Add to Google Calendar'}</button>
 ${quiet(isApple ? 'Use Google Calendar instead' : 'Use another calendar', isApple ? 'google' : 'calendar')}
 ${had && !ui.sent ? '<p class="soft">If you are changing the time, delete the old reminder from your calendar.</p>' : ''}
 <h2 class="sub">What helps</h2><ul class="tips">${tips.map((t, i) => `<li>${icon(['alarm', 'repeat', 'phone', 'write'][i])}${t}</li>`).join('')}</ul>
-<div class="grow"></div>${quiet(had || set === 'no' ? 'Done' : 'Not now', 'later')}</section>`;
+<div class="grow"></div>${quiet(had || set === 'no' && !ui.again ? 'Done' : 'Not now', 'later')}</section>`;
 }
 /* A web app cannot set an alarm itself, so the reminder is a repeating calendar event. */
 function reminder() {
@@ -349,7 +356,7 @@ function backupScreen() {
   const some = !nothing(), count = (d) => [[d.goals.length, 'goal'], [d.habits.length, 'habit']].filter(([n]) => n).map(([n, w]) => `${n} ${w}${n === 1 ? '' : 's'}`).join(' and ') || 'no goals';
   return `<section class="screen" data-key="backup">${alert()}${top('Backup', { back: BACK })}<div class="grow"></div><div class="badge">${icon(ui.file || !some ? 'down' : 'shield')}</div>
 ${ui.file ? `<p class="title">${some ? 'Replace what is here?' : 'Import these goals?'}</p><p class="text">The file has ${count(ui.file)}.${some ? ` What is on this device now (${count(data)}) will be replaced.` : ''}</p>`
-: `<p class="title">${ui.said ? esc(ui.said) : some ? 'Your goals live only on this device' : 'Bring your goals here'}</p><p class="text">${some ? 'Export a file now and then. It is encrypted, holds your goals, habits and streak, and opens only in Dots. To move to another device, import it there from this same screen.' : 'On your other device, open Goals, then the backup link under them, and export. Send the file here and import it.'}</p>`}
+: `<p class="title">${ui.said ? esc(ui.said) : some ? 'Your goals live only on this device' : 'Bring your goals here'}</p><p class="text">${some ? 'Export a file now and then. It is encrypted, holds your goals, habits and streak, and opens only in Dots. To move to another device, import it there from this same screen.' : 'On your other device, open the menu at the top left, tap Backup, and export. Send the file here and import it.'}</p>`}
 <div class="grow"></div>${ui.file ? `<button class="wide" data-act="replace">Import</button>${quiet('Cancel', 'keepmine')}` : `${some ? `<button class="wide" data-act="export">${icon('up')}Export my goals</button>` : ''}<label class="${some ? 'quiet' : 'wide'} pickfile" tabindex="0" role="button" aria-label="Import from a file" data-act="pick">${icon('down')}Import from a file<input type="file" class="sr" tabindex="-1" aria-hidden="true" data-in="file" accept=".json,application/json"></label>`}</section>`;
 }
 
@@ -373,7 +380,11 @@ function draw() {
   // Someone with only habits has no goals page to come home to.
   const home = ui.view === 'today' && !data.goals.length && data.habits.length && ui.day == null;
   const showing = reached() && !['new', 'stay', 'backup', 'welcome'].includes(ui.view);
-  const html = land() || ui.view === 'install' ? installScreen : showing ? landmarkScreen : first() || (home && habitsScreen) || { today: todayScreen, streak: streakScreen, new: newScreen, choose: chooseScreen, habits: habitsScreen, stay: stayScreen, habit: habitScreen, answered: () => { const h = habit(ui.id); return !h ? habitsScreen() : E.gone(h) ? goneScreen(h) : answeredScreen(h); }, goals: goalsScreen, old: oldScreen, year: yearScreen, month: monthScreen, backup: backupScreen, daily: dailyScreen, welcome: welcomeScreen }[ui.view] || todayScreen;
+  if (!land() && !showing && !ui.sheet && ['today', 'habits'].includes(ui.view) && ui.day == null && !nothing() && remind() === 'no' && !offered() && E.opened(data, today) && E.streak(data, today).n >= AGAIN_AT && !first()) {
+    offeredTwice();
+    ui = { view: 'daily', again: true }; history.replaceState(ui, '');
+  }
+  const html = land() || ui.view === 'install' ? installScreen : showing ? landmarkScreen : first() || (home && ui.view === 'today' && habitsScreen) || { today: todayScreen, streak: streakScreen, new: newScreen, choose: chooseScreen, habits: habitsScreen, stay: stayScreen, habit: habitScreen, answered: () => { const h = habit(ui.id); return !h ? habitsScreen() : E.gone(h) ? goneScreen(h) : answeredScreen(h); }, goals: goalsScreen, old: oldScreen, year: yearScreen, month: monthScreen, backup: backupScreen, daily: dailyScreen, welcome: welcomeScreen }[ui.view] || todayScreen;
   const t = document.createElement('template'); t.innerHTML = `<main id="app">${html()}${land() ? '' : sheet()}</main>`;
   const page = t.content.firstChild; if (ui.sheet && !land()) page.firstChild.setAttribute('inert', '');
   match(app, page);
@@ -386,7 +397,7 @@ const over = (more) => set({ over: { ...ui.over, ...more } });
 const act = {
   today: () => go('today'), goals: () => go('goals'), year: () => go('year'), streak: () => go('streak'), backup: () => go('backup'), years: (b) => set({ y: +b.dataset.y }), month: (b) => go('month', { day: +b.dataset.day }),
   browser: () => { stayed = true; added = false; try { localStorage.setItem(STAY, '1'); } catch {} if (ui.view === 'install') act.back(); else { draw(); scrollTo(0, 0); } },
-  install: async () => { const o = offer; if (!o) return go('install'); offer = null; await o.prompt(); const { outcome } = await o.userChoice; if (outcome === 'accepted') added = true; draw(); },
+  install: async () => { const o = offer; if (!o) return go('install'); offer = null; await o.prompt(); const { outcome } = await o.userChoice; if (outcome === 'accepted') { added = true; ui = { ...ui, sheet: undefined }; history.replaceState(ui, ''); } draw(); },
   habits: () => go('habits'), add: () => raise('add'), menu: () => raise('menu'), shut: () => history.back(),
   new: () => { go('new'); app.querySelector('.type')?.focus(); },
   stay: () => { go('stay', { n: '30' }); app.querySelector('[data-in=what]')?.focus(); },
@@ -394,6 +405,7 @@ const act = {
   back: () => { if (history.length > 1 && history.state) history.back(); else go('today'); },
   day: (b) => { sunk = null; const d = +b.dataset.day, more = d === today ? {} : { day: d }; if (ui.view === 'today') { ui = { view: 'today', ...more }; history.replaceState(ui, ''); draw(); } else go('today', more); },
   onward: () => { save({ ...data, shown: reached() }); draw(); scrollTo(0, 0); },
+  guard: () => { save({ ...data, shown: reached() }); go('backup'); },
   wait: () => { sunk = null; set({ wait: !ui.wait }); },
   tap: (b) => { const id = +b.dataset.id, on = E.logged(data, id, day()); save(E.setLog(data, id, day(), on ? 0 : E.usual(data, goal(id), day()))); set({ wait: false }); const v = E.dayView(data, day()); tell(`${v.did} of ${v.due.length} done`); },
   less: (b) => bump(+b.dataset.id, -1), more: (b) => bump(+b.dataset.id, 1),
@@ -419,7 +431,7 @@ const act = {
   start: () => { try { localStorage.setItem(WELCOMED, '1'); } catch {} ui = { view: 'choose', met: true }; history.replaceState(ui, ''); draw(); scrollTo(0, 0); },
   import: () => { history.replaceState(ui, ''); go('backup'); },
   daily: () => go('daily'),
-  later: () => { const first = remind() === null; if (first) setRemind('no'); if (first || ui.sent) go(data.habits.length && ui.from === 'habit' ? 'habits' : 'today'); else act.back(); },
+  later: () => { const first = remind() === null; if (first) { setRemind('no'); if (E.streak(data, today).n >= AGAIN_AT) offeredTwice(); } if (first || ui.sent || ui.again) go(data.habits.length && ui.from === 'habit' ? 'habits' : 'today'); else act.back(); },
   calendar: () => {
     const r = reminder(), url = URL.createObjectURL(new Blob([calendarFile(r)], { type: 'text/calendar' }));
     sent(r.at);
@@ -430,7 +442,7 @@ const act = {
   // Only the words "Open Dots" and the time go to Google, and only after this tap.
   google: () => { const r = reminder(); open(`https://calendar.google.com/calendar/render?action=TEMPLATE&text=Open+Dots&dates=${r.from}/${r.to}&recur=RRULE:FREQ%3DDAILY`, '_blank', 'noopener'); sent(r.at); },
   export: backup,
-  replace: () => { const file = ui.file; save(E.bringIn(data, E.check(file))); trouble = ''; go('today'); tell('Goals imported'); },
+  replace: () => { const file = ui.file; save(E.bringIn(data, E.check(file))); trouble = ''; go(remind() === null ? 'daily' : 'today'); tell('Goals imported'); },
   keepmine: () => set({ file: null }),
   length: (b) => set({ n: b.dataset.n }), begin: (b) => set({ start: +b.dataset.d }),
   habit: (b) => go('habit', { id: +b.dataset.id }),
@@ -510,7 +522,7 @@ addEventListener('popstate', (e) => { sunk = null; ui = e.state?.view ? e.state 
 // Another tab changed something.
 addEventListener('storage', (e) => { if (e.key !== 'one-dot') return; store.reread().then((s) => { if (s) { adopt(s); draw(); } }); });
 // A new day begins, even if the app was left open.
-const tick = () => { const d = E.dayOf(new Date()); if (d !== today) { today = d; cache = new Map(); if (ui.view === 'today') { ui = { view: 'today' }; history.replaceState(ui, ''); } draw(); } arrive(); };
+const tick = () => { const d = E.dayOf(new Date()); if (d !== today) { today = d; cache = new Map(); if (ui.view === 'today' || ui.again) { ui = { view: 'today' }; history.replaceState(ui, ''); } draw(); } arrive(); };
 /** The first time the app is opened each day adds that day to the streak. */
 function arrive() {
   if (!settled || document.hidden || E.opened(data, today)) return;
