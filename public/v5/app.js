@@ -44,7 +44,7 @@ const nav = (here) => `<nav class="nav">${[['today', 'Today', 'today'], ['goals'
 const MENU = () => { const n = new Set(E.questions(data, today).map((q) => q.h.id)).size;
   return `<button class="tool menu${n ? ' waiting' : ''}" data-act="menu" aria-haspopup="dialog" aria-label="Menu${n ? ', a habit has a question for you' : ''}">${icon('menu')}</button>`; };
 const choice = (act, i, title, note, here = false) => `<button class="choice" data-act="${act}"${here ? ' aria-current="page"' : ''}><b>${icon(i)}</b><span><strong>${title}</strong><em>${note}</em></span>${here ? icon('tick') : ''}</button>`;
-const KINDS = () => choice('new', 'goals', 'Something to keep doing', 'Read, run, save, pray') + choice('stay', 'avoid', 'Something to stay away from', 'Smoking, sugar, late nights');
+const KINDS = () => choice('new', 'goals', 'Something to keep doing', 'Read, run, save, pray') + choice('stay', 'avoid', 'Something to stay away from', 'Junk food, scrolling, late nights');
 /** What slides up from the bottom, for the plus and for the menu. */
 function sheet() {
   if (!ui.sheet) return '';
@@ -191,7 +191,7 @@ function stayScreen() {
   const p = h ? E.standing(h).p : 0, size = d.target ? Math.max(0.04, (d.target - Math.min(p, d.target)) / d.target) : 1;
   return `<section class="screen" data-key="stay">${alert()}${top(h ? 'Change habit' : 'New habit', { back: tool('close', 'Cancel', 'back') })}
 <div class="sky huge" aria-hidden="true"><div class="dot" style="transform:scale(${size.toFixed(3)})"></div></div>
-<p class="sentence">I will stay away from ${gap('what', 'What you are staying away from', 'smoking', ui.what || '', 'maxlength="40" autocapitalize="none"')} for ${gap('n', 'Number of days', '30', ui.n ?? '', 'maxlength="4" inputmode="numeric"')} ${d.target === 1 ? 'day' : 'days'}. Call it ${gap('nick', 'Nickname', 'a nickname', ui.nick || '', 'maxlength="40" autocapitalize="words"')}</p>
+<p class="sentence">I will stay away from ${gap('what', 'What you are staying away from', 'junk food', ui.what || '', 'maxlength="40" autocapitalize="none"')} for ${gap('n', 'Number of days', '30', ui.n ?? '', 'maxlength="4" inputmode="numeric"')} ${d.target === 1 ? 'day' : 'days'}. Call it ${gap('nick', 'Nickname', 'a nickname', ui.nick || '', 'maxlength="40" autocapitalize="words"')}</p>
 <p class="text">Dots only shows the nickname.${h ? '' : ' Every day away makes the dot smaller.'}</p>
 <div class="opt" role="group" aria-label="How long" style="margin-top:14px">${icon('goals')}<div>${[7, 30, 90, 365].map((n) => `<button data-act="length" data-n="${n}" aria-pressed="${d.target === n}">${n === 365 ? 'A year' : n + ' days'}</button>`).join('')}</div></div>
 ${begun ? '' : `<div class="opt" role="group" aria-label="Start">${icon('year')}<div>${[...new Set([today, nextYear(), d.start])].sort((a, b) => a - b).map((x) => `<button data-act="begin" data-d="${x}" aria-pressed="${x === d.start}">Start ${x === today ? 'now' : x === nextYear() ? 'next year' : E.say(x)}</button>`).join('')}</div></div>`}
