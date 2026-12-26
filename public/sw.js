@@ -1,10 +1,16 @@
 // Keeps a copy of the app on the device so it opens without a connection.
 // Your goals are not in here: they live in the browser's own storage.
 const CACHE = 'one-dot';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'engine.js', 'store.js', 'manifest.webmanifest', 'fonts/geist.woff2', 'icons/180.png', 'icons/192.png', 'icons/512.png'];
+const FILES = ['./', 'index.html', 'v2/style.css', 'v2/app.js', 'v2/engine.js', 'v2/store.js', 'v2/icons.js', 'manifest.webmanifest', 'fonts/geist.woff2', 'icons/180.png', 'icons/192.png', 'icons/512.png'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', (e) => e.waitUntil(tidy().then(() => self.clients.claim())));
+
+// Files from older versions are not needed once this one is in place.
+async function tidy() {
+  const cache = await caches.open(CACHE), keep = new Set(FILES.map((f) => new URL(f, location).href));
+  for (const r of await cache.keys()) if (!keep.has(r.url)) await cache.delete(r);
+}
 
 // Try the network briefly so updates arrive, then fall back to the saved copy.
 self.addEventListener('fetch', (e) => {

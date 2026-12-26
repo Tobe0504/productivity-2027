@@ -181,8 +181,33 @@ export function plan(r, today) {
   return (r.q === 1 ? 'Do it any time. You will only see it near the end of the ' + W[r.t] + ', if it is still waiting.' : 'Any days you like. You will only see it when waiting would put you behind.') + start;
 }
 
+/* Streaks ------------------------------------------------------------------
+   A day counts the first time Dots is opened on it. Days are kept as runs: [first, last]. */
+export const LANDMARKS = [7, 14, 30, 50, 100, 150, 200, 250, 300, 365];
+/** The next landmark after n days. Past a year, every full year is one. */
+export const nextLandmark = (n) => LANDMARKS.find((x) => x > n) || (Math.floor(n / 365) + 1) * 365;
+/** The latest landmark reached by n days, or 0. */
+export const landmark = (n) => n >= 365 ? Math.floor(n / 365) * 365 : Math.max(0, ...LANDMARKS.filter((x) => x <= n));
+/** Puts runs in order and joins those that touch. */
+export function join(runs) {
+  const out = [];
+  for (const [a, b] of [...runs].sort((x, y) => x[0] - y[0])) { const last = out.at(-1); if (last && a <= last[1] + 1) last[1] = Math.max(last[1], b); else out.push([a, b]); }
+  return out;
+}
+export const opened = (s, day) => s.runs.some(([a, b]) => day >= a && day <= b);
+/** Records that Dots was opened today. A new streak starts with no landmarks shown. */
+export function openDay(s, today) {
+  return opened(s, today) ? s : { ...s, runs: join([...s.runs, [today, today]]), shown: opened(s, today - 1) ? s.shown : 0 };
+}
+export function streak(s, today) {
+  const run = s.runs.find(([a, b]) => today >= a && today <= b + 1), n = run ? Math.min(run[1], today) - run[0] + 1 : 0;
+  return { n, next: nextLandmark(n), best: Math.max(n, ...s.runs.map(([a, b]) => Math.min(b, today) - a + 1)) };
+}
+/** Brings in a backup, keeping the days this device was opened too. */
+export const bringIn = (mine, file) => ({ ...file, runs: join([...mine.runs, ...file.runs]), shown: Math.max(mine.shown, file.shown) });
+
 /* Saved data -------------------------------------------------------------- */
-export const empty = () => ({ v: 1, next: 1, goals: [], log: {}, backedUp: null });
+export const empty = () => ({ v: 1, next: 1, goals: [], log: {}, backedUp: null, runs: [], shown: 0 });
 const int = (x) => Number.isInteger(x);
 /** Checks data from storage or a backup file. Throws if it is not ours. */
 export function check(x) {
@@ -206,7 +231,8 @@ export function check(x) {
     const keep = Object.entries(row).filter(([id, v]) => ids.has(+id) && Number.isFinite(v) && v > 0);
     if (keep.length) log[d] = Object.fromEntries(keep);
   }
-  return { v: 1, next: Math.max(int(x.next) ? x.next : 1, 1 + Math.max(0, ...ids)), goals, log, backedUp: int(x.backedUp) ? x.backedUp : null };
+  return { v: 1, next: Math.max(int(x.next) ? x.next : 1, 1 + Math.max(0, ...ids)), goals, log, backedUp: int(x.backedUp) ? x.backedUp : null,
+    runs: join((Array.isArray(x.runs) ? x.runs : []).filter((r) => Array.isArray(r) && int(r[0]) && int(r[1]) && r[0] <= r[1])), shown: int(x.shown) && x.shown > 0 ? x.shown : 0 };
 }
 
 /* Changes. Each returns a new state. ---------------------------------------- */

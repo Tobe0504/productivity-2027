@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as E from '../public/engine.js';
+import * as E from '../public/v2/engine.js';
 
 const TODAY = E.num(2027, 1, 16); // Tuesday 16 February 2027
 const make = (text, today = TODAY, s = E.empty()) => { const p = E.parse(text, {}, today); return E.addGoal(s, p.name, p.rule); };
@@ -124,4 +124,27 @@ test('a backup survives the round trip, and other files are refused', () => {
   let s = make('Save ₦1.5m this year'); s = make('Gym on Monday and Thursday', TODAY, s); s = E.setLog(s, 1, TODAY, 47250.5);
   assert.deepEqual(E.check(JSON.parse(JSON.stringify(s))), s);
   for (const x of [null, {}, [], { v: 2 }, { v: 1, goals: [{}], log: {} }, { v: 1, goals: [], log: { x: {} } }]) assert.throws(() => E.check(x));
+});
+
+test('streaks count each day opened once', () => {
+  let s = E.empty(); for (const d of [0, 0, 1, 2]) s = E.openDay(s, TODAY + d);
+  assert.deepEqual(s.runs, [[TODAY, TODAY + 2]]);
+  assert.deepEqual(E.streak(s, TODAY + 2), { n: 3, next: 7, best: 3 });
+  assert.equal(E.streak(s, TODAY + 3).n, 3, 'still alive before today is opened');
+  assert.equal(E.streak(s, TODAY + 4).n, 0, 'a missed day ends it');
+  s = E.openDay({ ...s, shown: 7 }, TODAY + 5);
+  assert.deepEqual(E.streak(s, TODAY + 5), { n: 1, next: 7, best: 3 }); assert.equal(s.shown, 0);
+});
+test('landmarks', () => {
+  assert.deepEqual([0, 6, 7, 13, 14, 364, 365, 729, 730].map(E.landmark), [0, 0, 7, 7, 14, 300, 365, 365, 730]);
+  assert.deepEqual([0, 6, 7, 300, 365, 730].map(E.nextLandmark), [7, 7, 14, 365, 730, 1095]);
+});
+test('a wrong clock cannot break or inflate a streak', () => {
+  let s = E.openDay(E.empty(), TODAY); s = E.openDay(s, TODAY + 40); s = E.openDay(s, TODAY + 1);
+  assert.equal(E.streak(s, TODAY + 1).n, 2); assert.equal(E.streak(s, TODAY + 1).best, 2);
+});
+test('streaks survive saving and joining a backup', () => {
+  const a = { ...E.empty(), runs: [[TODAY - 3, TODAY - 1]] }, b = { ...E.empty(), runs: [[TODAY, TODAY]] };
+  assert.equal(E.streak(E.bringIn(b, E.check(JSON.parse(JSON.stringify(a)))), TODAY).n, 4);
+  assert.deepEqual(E.check({ ...a, runs: [[5, 2], 'x', [1, 2]] }).runs, [[1, 2]]);
 });
