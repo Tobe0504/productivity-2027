@@ -60,6 +60,30 @@ const alert = () => trouble ? `<div class="note" role="alert">${esc(trouble)}</d
 
 const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+/* On an iPhone, the Home Screen app and each browser keep separate goals, so people are asked to pick the Home Screen before they start. */
+const isPhone = isApple || /Android/.test(navigator.userAgent), STAY = 'one-dot-browser';
+const browser = (UA => /CriOS/.test(UA) ? 'Chrome' : /FxiOS/.test(UA) ? 'Firefox' : /EdgiOS/.test(UA) ? 'Edge' : isApple && /Safari\//.test(UA) ? 'Safari' : '')(navigator.userAgent);
+let stayed = false, offer = null, added = false; // offer: Android's own way to add the app
+const staying = () => { try { return stayed || localStorage.getItem(STAY) === '1'; } catch { return stayed; } };
+const land = () => isPhone && !installed() && (added || !staying()) && ui.view !== 'backup';
+addEventListener('beforeinstallprompt', (e) => { if (!isPhone) return; e.preventDefault(); offer = e; draw(); });
+addEventListener('appinstalled', () => { offer = null; if (isPhone) { added = true; draw(); } });
+function installScreen() {
+  const some = !nothing(), here = browser || 'this browser';
+  const step = (i, t) => `<li>${icon(i)}<span>${t}</span></li>`;
+  if (added) return `<section class="screen" data-key="install"><div class="grow"></div><div class="badge">${icon('tick')}</div><h1 class="title">Dots is on your Home Screen</h1><p class="text">Open it from there from now on.</p><div class="grow"></div>${quiet('Carry on here', 'browser')}</section>`;
+  const steps = [
+    some && isApple ? step('up', `<button class="link" data-act="export">Export your goals</button> to bring them with you.${ui.said ? ` <b role="status">${esc(ui.said)}.</b>` : ''}`) : '',
+    isApple && !browser ? step('move', 'Open this page in Safari.') : '',
+    offer ? '' : step('plus', isApple ? 'Tap Share (it may be under •••), then <b>Add to Home Screen</b>.' : 'Open your browser’s menu, then tap <b>Add to Home screen</b>.'),
+    offer ? '' : step('phone', 'Open Dots from your Home Screen.'),
+    some && isApple ? step('down', 'Tap <b>Import a backup</b> there and pick the file.') : ''].join('');
+  return `<section class="screen" data-key="install">${alert()}<div class="grow"></div><div class="mark" aria-hidden="true"></div>
+<h1 class="title">${some && isApple ? 'Move Dots to your Home Screen' : 'Add Dots to your Home Screen'}</h1>
+<p class="text">${isApple ? `Dots in ${here} and Dots on your Home Screen keep separate goals. Use the Home Screen one, because an iPhone can clear a website’s data after a week without a visit.` : 'It opens like an app, works offline and is easier to come back to every day.'}</p>
+${steps ? `<ol class="tips steps">${steps}</ol>` : ''}<div class="grow"></div>
+${offer ? '<button class="wide" data-act="install">Add to Home Screen</button>' : ''}${quiet(`Keep using ${here}`, 'browser')}</section>`;
+}
 
 function row(g, day) {
   const p = E.progress(data, g, day), { r } = p, all = p.before + p.today, span = E.W[r.t], owe = E.owed(data, g, day), now = day === today;
@@ -217,13 +241,12 @@ function welcomeScreen() {
   return `<section class="screen" data-key="welcome">${alert()}<div class="grow"></div><div class="mark" aria-hidden="true"></div>
 <h1 class="title">Your goals stay with you</h1>
 <dl class="facts">${facts.map(([i, a, b]) => `<div>${icon(i)}<dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><div class="grow"></div>
-<button class="wide" data-act="start">Get started</button>${quiet(icon('down') + 'Import a backup', 'import')}</section>`;
+${isApple && installed() ? '<p class="note" style="margin-bottom:14px">Already have goals in Safari? They stay there. Export them from Safari, then import the file here.</p>' : ''}<button class="wide" data-act="start">Get started</button>${quiet(icon('down') + 'Import a backup', 'import')}</section>`;
 }
 
-const homeFirst = () => nothing() && isApple && !installed() ? `<div class="note" style="margin-top:12px">Add this to your Home Screen before you start: tap Share (it may be under •••), then Add to Home Screen. Safari can clear a website’s data after a week without a visit.</div>` : '';
 /** The first screen for someone with nothing yet. */
 function chooseScreen() {
-  return `<section class="screen" data-key="choose">${alert()}<div class="grow"></div><div class="mark" aria-hidden="true"></div><h1 class="title" style="margin-bottom:14px">What do you want to add first?</h1>${KINDS()}${homeFirst()}<div class="grow"></div>${quiet(icon('down') + 'Import a backup', 'backup')}</section>`;
+  return `<section class="screen" data-key="choose">${alert()}<div class="grow"></div><div class="mark" aria-hidden="true"></div><h1 class="title" style="margin-bottom:14px">What do you want to add first?</h1>${KINDS()}<div class="grow"></div>${quiet(icon('down') + 'Import a backup', 'backup')}</section>`;
 }
 const IDEAS = ['Run 3 times a week', 'Read 15 pages every day', 'Save ₦1.5m this year'];
 const parsed = () => E.parse(ui.draft || '', ui.over || {}, today);
@@ -263,7 +286,7 @@ function goalsScreen() {
     return `<button class="item ${cls}" data-act="${act}" data-id="${g.id}">${mark(g.name, g.icon)}<span><strong>${esc(g.name)}</strong><em>${esc(how)}</em></span>${g.rules[0].from > today ? '' : recent(E.history(data, g, today))}</button>`; };
   const kept = data.backedUp === null ? 'Not backed up yet' : `Backed up ${today === data.backedUp ? 'today' : E.say(data.backedUp)}`;
   return `<section class="screen fixed" data-key="goals">${alert()}${top('Goals')}<div class="scroll">${live.map((g, i) => { const t = g.rules.at(-1).t; return (live.length > 8 && t !== live[i - 1]?.rules.at(-1).t ? `<h2 class="sub">${GROUP[t]}</h2>` : '') + item(g, 'edit'); }).join('') || '<p class="soft" style="margin-top:30px">No goals right now.</p>'}
-${old.length ? `<h2 class="sub">Finished</h2>${old.map((g) => item(g, 'old', 'old')).join('')}` : ''}<div class="links">${quiet(icon('bell') + (/^\d/.test(remind() || '') ? `Reminder at ${remind()}` : 'Daily reminder'), 'daily')}${quiet(icon('shield') + kept, 'backup')}</div></div>${nav('goals')}</section>`;
+${old.length ? `<h2 class="sub">Finished</h2>${old.map((g) => item(g, 'old', 'old')).join('')}` : ''}<div class="links">${quiet(icon('bell') + (/^\d/.test(remind() || '') ? `Reminder at ${remind()}` : 'Daily reminder'), 'daily')}${quiet(icon('shield') + kept, 'backup')}${isPhone && !installed() ? quiet(icon('phone') + 'Add to Home Screen', 'install') : ''}</div></div>${nav('goals')}</section>`;
 }
 function oldScreen() {
   const g = goal(ui.id); if (!g) return goalsScreen();
@@ -350,9 +373,9 @@ function draw() {
   // Someone with only habits has no goals page to come home to.
   const home = ui.view === 'today' && !data.goals.length && data.habits.length && ui.day == null;
   const showing = reached() && !['new', 'stay', 'backup', 'welcome'].includes(ui.view);
-  const html = showing ? landmarkScreen : first() || (home && habitsScreen) || { today: todayScreen, streak: streakScreen, new: newScreen, choose: chooseScreen, habits: habitsScreen, stay: stayScreen, habit: habitScreen, answered: () => { const h = habit(ui.id); return !h ? habitsScreen() : E.gone(h) ? goneScreen(h) : answeredScreen(h); }, goals: goalsScreen, old: oldScreen, year: yearScreen, month: monthScreen, backup: backupScreen, daily: dailyScreen, welcome: welcomeScreen }[ui.view] || todayScreen;
-  const t = document.createElement('template'); t.innerHTML = `<main id="app">${html()}${sheet()}</main>`;
-  const page = t.content.firstChild; if (ui.sheet) page.firstChild.setAttribute('inert', '');
+  const html = land() || ui.view === 'install' ? installScreen : showing ? landmarkScreen : first() || (home && habitsScreen) || { today: todayScreen, streak: streakScreen, new: newScreen, choose: chooseScreen, habits: habitsScreen, stay: stayScreen, habit: habitScreen, answered: () => { const h = habit(ui.id); return !h ? habitsScreen() : E.gone(h) ? goneScreen(h) : answeredScreen(h); }, goals: goalsScreen, old: oldScreen, year: yearScreen, month: monthScreen, backup: backupScreen, daily: dailyScreen, welcome: welcomeScreen }[ui.view] || todayScreen;
+  const t = document.createElement('template'); t.innerHTML = `<main id="app">${html()}${land() ? '' : sheet()}</main>`;
+  const page = t.content.firstChild; if (ui.sheet && !land()) page.firstChild.setAttribute('inert', '');
   match(app, page);
 }
 const tell = (t) => { document.getElementById('live').textContent = t; };
@@ -362,6 +385,8 @@ const day = () => ui.day ?? today;
 const over = (more) => set({ over: { ...ui.over, ...more } });
 const act = {
   today: () => go('today'), goals: () => go('goals'), year: () => go('year'), streak: () => go('streak'), backup: () => go('backup'), years: (b) => set({ y: +b.dataset.y }), month: (b) => go('month', { day: +b.dataset.day }),
+  browser: () => { stayed = true; added = false; try { localStorage.setItem(STAY, '1'); } catch {} if (ui.view === 'install') act.back(); else { draw(); scrollTo(0, 0); } },
+  install: async () => { const o = offer; if (!o) return go('install'); offer = null; await o.prompt(); const { outcome } = await o.userChoice; if (outcome === 'accepted') added = true; draw(); },
   habits: () => go('habits'), add: () => raise('add'), menu: () => raise('menu'), shut: () => history.back(),
   new: () => { go('new'); app.querySelector('.type')?.focus(); },
   stay: () => { go('stay', { n: '30' }); app.querySelector('[data-in=what]')?.focus(); },
