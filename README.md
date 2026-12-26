@@ -22,12 +22,12 @@ On a phone, open the address, add it to the Home Screen, then add your goals fro
 
 ## Where things are
 
-- `public/v3/engine.js`: the rules for goals, timelines, scores and streaks
-- `public/v3/store.js`: saving and encryption, in IndexedDB with a second copy in localStorage
-- `public/v3/app.js`: the screens and backup files
-- `public/v3/icons.js`: icons, and which icon suits a goal
+- `public/v4/engine.js`: the rules for goals, timelines, scores, habits to stay away from, and streaks
+- `public/v4/store.js`: saving and encryption, in IndexedDB with a second copy in localStorage
+- `public/v4/app.js`: the screens and backup files
+- `public/v4/icons.js`: icons, and which icon suits a goal
 
-  If a change makes these files depend on each other in a new way, rename the folder to `v4` (and update `index.html` and `sw.js`), so a phone never mixes old files with new ones.
+  If a change makes these files depend on each other in a new way, rename the folder to `v5` (and update `index.html` and `sw.js`), so a phone never mixes old files with new ones.
 - `public/sw.js`: offline use
 - `test/`: tests for the rules
 

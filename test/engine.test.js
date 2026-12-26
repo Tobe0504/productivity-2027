@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as E from '../public/v3/engine.js';
+import * as E from '../public/v4/engine.js';
 
 const TODAY = E.num(2027, 1, 16); // Tuesday 16 February 2027
 const make = (text, today = TODAY, s = E.empty()) => { const p = E.parse(text, {}, today); return E.addGoal(s, p.name, p.rule); };
@@ -155,4 +155,36 @@ test('a chosen icon is kept through changes and backups', () => {
   assert.equal(E.check(JSON.parse(JSON.stringify(s))).goals[0].icon, 'music');
   assert.equal('icon' in E.setIcon(s, id, null).goals[0], false);
   s.goals[0].icon = '<b>'; assert.equal('icon' in E.check(s).goals[0], false);
+});
+
+const fog = (target = 30, start = TODAY - 5) => E.addHabit(E.empty(), { what: 'Smoking', name: 'Fog', target, start });
+const mark = (s, days, from = TODAY - 5) => days.reduce((x, v, i) => E.answer(x, 1, from + i, v), s);
+test('a habit shrinks with each day away and grows back one day on a slip', () => {
+  assert.deepEqual(E.standing(mark(fog(), [true, true, true]).habits[0]), { p: 3, away: 3, left: 27 });
+  assert.deepEqual(E.standing(mark(fog(), [true, true, true, false]).habits[0]), { p: 2, away: 3, left: 28 });
+  assert.deepEqual(E.standing(mark(fog(), [false, false, true]).habits[0]), { p: 1, away: 1, left: 29 }, 'never bigger than full');
+});
+test('habits only ask about days that are over, a week back at most', () => {
+  assert.deepEqual(E.unanswered(fog(30, TODAY).habits[0], TODAY), [], 'not on the day it starts');
+  assert.deepEqual(E.unanswered(fog(30, TODAY).habits[0], TODAY + 1), [TODAY]);
+  assert.deepEqual(E.unanswered(mark(fog(), [true, false]).habits[0], TODAY), [TODAY - 3, TODAY - 2, TODAY - 1]);
+  assert.equal(E.unanswered(fog(30, TODAY - 60).habits[0], TODAY).length, 7);
+  assert.deepEqual(E.unanswered(fog(30, TODAY + 9).habits[0], TODAY), []);
+  assert.equal(E.unanswered(E.answer(mark(fog(), [true]), 1, TODAY - 5, null).habits[0], TODAY)[0], TODAY - 5, 'an answer can be taken back');
+});
+test('a habit is gone at its target, and can go on for longer', () => {
+  let s = mark(fog(3), [true, true, true]); assert.equal(E.gone(s.habits[0]), true); assert.deepEqual(E.questions(s, TODAY), []);
+  s = E.changeHabit(s, 1, { target: 33 }); assert.equal(E.gone(s.habits[0]), false); assert.equal(E.standing(s.habits[0]).left, 30); assert.equal(E.questions(s, TODAY).length, 2);
+  s = E.changeHabit(s, 1, { ended: TODAY }); assert.deepEqual(E.questions(s, TODAY), []);
+});
+test('questions come by day, then by habit', () => {
+  let s = fog(30, TODAY - 2); s = E.addHabit(s, { what: 'Sugar', name: 'Sweet', target: 7, start: TODAY - 1 });
+  assert.deepEqual(E.questions(s, TODAY).map((q) => [q.day - TODAY, q.h.name]), [[-2, 'Fog'], [-1, 'Fog'], [-1, 'Sweet']]);
+});
+test('habits survive a backup, older backups have none, and goals are untouched', () => {
+  let s = make('Pray', TODAY - 3, mark(fog(), [true, false])); s = E.setLog(s, 2, TODAY, 1);
+  assert.deepEqual(E.check(JSON.parse(JSON.stringify(s))), s);
+  assert.equal(E.dayView(s, TODAY).f, 1, 'habits do not change the day');
+  const { habits, ...old } = s; assert.deepEqual(E.check(old).habits, []);
+  assert.throws(() => E.check({ ...s, habits: [{ ...habits[0], target: 0 }] })); assert.throws(() => E.check({ ...s, habits: [{ ...habits[0], id: 2 }] }));
 });

@@ -206,8 +206,35 @@ export function streak(s, today) {
 /** Brings in a backup, keeping the days this device was opened too. */
 export const bringIn = (mine, file) => ({ ...file, runs: join([...mine.runs, ...file.runs]), shown: Math.max(mine.shown, file.shown) });
 
+/* Habits to stay away from --------------------------------------------------
+   Each starts as a full dot. A day away makes it one day smaller, a slip makes it one day bigger, and it is
+   gone when nothing is left. A day can only be judged once it is over, so the question is about days before today. */
+export const LOOK_BACK = 7;
+/** p: how many days smaller the dot is. away: every day stayed away. left: days until it is gone. */
+export function standing(h) {
+  let p = 0, away = 0;
+  for (const d of Object.keys(h.marks).map(Number).sort((a, b) => a - b)) if (h.marks[d]) { away++; p = Math.min(h.target, p + 1); } else p = Math.max(0, p - 1);
+  return { p, away, left: h.target - p };
+}
+export const gone = (h) => h.ended == null && standing(h).left === 0;
+/** Days still to be asked about, oldest first. After a long absence only the last week is asked; older days count neither way. */
+export function unanswered(h, today) {
+  const out = []; if (h.ended != null || gone(h)) return out;
+  for (let d = Math.max(h.start, today - LOOK_BACK); d < today; d++) if (!(d in h.marks)) out.push(d);
+  return out;
+}
+/** Every question waiting, by day and then by habit. */
+export const questions = (s, today) => s.habits.flatMap((h) => unanswered(h, today).map((day) => ({ h, day }))).sort((a, b) => a.day - b.day);
+
+const swapHabit = (s, id, fn) => ({ ...s, habits: s.habits.map((h) => h.id === id ? fn(h) : h) });
+export const addHabit = (s, { what, name, target, start }) => ({ ...s, next: s.next + 1, habits: [...s.habits, { id: s.next, what, name, target, start, marks: {}, ended: null }] });
+export const changeHabit = (s, id, more) => swapHabit(s, id, (h) => ({ ...h, ...more }));
+/** Records a day: true for stayed away, false for a slip, null to be asked again. */
+export const answer = (s, id, day, away) => swapHabit(s, id, (h) => { const { [day]: _, ...marks } = h.marks; return { ...h, marks: away === null ? marks : { ...marks, [day]: away ? 1 : 0 } }; });
+export const dropHabit = (s, id) => ({ ...s, habits: s.habits.filter((h) => h.id !== id) });
+
 /* Saved data -------------------------------------------------------------- */
-export const empty = () => ({ v: 1, next: 1, goals: [], log: {}, backedUp: null, runs: [], shown: 0 });
+export const empty = () => ({ v: 1, next: 1, goals: [], habits: [], log: {}, backedUp: null, runs: [], shown: 0 });
 const int = (x) => Number.isInteger(x);
 /** Checks data from storage or a backup file. Throws if it is not ours. */
 export function check(x) {
@@ -225,13 +252,21 @@ export function check(x) {
     const gaps = (Array.isArray(g.gaps) ? g.gaps : []).filter((p) => Array.isArray(p) && int(p[0]) && int(p[1]));
     return { id: g.id, name: g.name.slice(0, 80), rules, ended: int(g.ended) ? g.ended : null, gaps, ...(typeof g.icon === 'string' && /^[a-z]{1,12}$/.test(g.icon) ? { icon: g.icon } : {}) };
   });
+  const goalIds = new Set(ids);
+  // Backups from before habits have none.
+  const habits = (Array.isArray(x.habits) ? x.habits : []).map((h) => {
+    if (!h || !int(h.id) || ids.has(h.id) || typeof h.what !== 'string' || typeof h.name !== 'string' || !int(h.start) || !int(h.target) || h.target < 1 || h.target > 9999) bad();
+    ids.add(h.id);
+    const marks = Object.fromEntries(Object.entries(h.marks || {}).filter(([d, v]) => /^\d+$/.test(d) && (v === 0 || v === 1)));
+    return { id: h.id, what: h.what.slice(0, 40), name: h.name.slice(0, 40), target: h.target, start: h.start, marks, ended: int(h.ended) ? h.ended : null };
+  });
   const log = {};
   for (const [d, row] of Object.entries(x.log)) {
     if (!/^\d+$/.test(d) || !row || typeof row !== 'object') bad();
-    const keep = Object.entries(row).filter(([id, v]) => ids.has(+id) && Number.isFinite(v) && v > 0);
+    const keep = Object.entries(row).filter(([id, v]) => goalIds.has(+id) && Number.isFinite(v) && v > 0);
     if (keep.length) log[d] = Object.fromEntries(keep);
   }
-  return { v: 1, next: Math.max(int(x.next) ? x.next : 1, 1 + Math.max(0, ...ids)), goals, log, backedUp: int(x.backedUp) ? x.backedUp : null,
+  return { v: 1, next: Math.max(int(x.next) ? x.next : 1, 1 + Math.max(0, ...ids)), goals, habits, log, backedUp: int(x.backedUp) ? x.backedUp : null,
     runs: join((Array.isArray(x.runs) ? x.runs : []).filter((r) => Array.isArray(r) && int(r[0]) && int(r[1]) && r[0] <= r[1])), shown: int(x.shown) && x.shown > 0 ? x.shown : 0 };
 }
 
