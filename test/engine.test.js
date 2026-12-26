@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as E from '../public/v2/engine.js';
+import * as E from '../public/v3/engine.js';
 
 const TODAY = E.num(2027, 1, 16); // Tuesday 16 February 2027
 const make = (text, today = TODAY, s = E.empty()) => { const p = E.parse(text, {}, today); return E.addGoal(s, p.name, p.rule); };
@@ -147,4 +147,12 @@ test('streaks survive saving and joining a backup', () => {
   const a = { ...E.empty(), runs: [[TODAY - 3, TODAY - 1]] }, b = { ...E.empty(), runs: [[TODAY, TODAY]] };
   assert.equal(E.streak(E.bringIn(b, E.check(JSON.parse(JSON.stringify(a)))), TODAY).n, 4);
   assert.deepEqual(E.check({ ...a, runs: [[5, 2], 'x', [1, 2]] }).runs, [[1, 2]]);
+});
+
+test('a chosen icon is kept through changes and backups', () => {
+  let s = make('Practice'); const id = s.goals[0].id, r = s.goals[0].rules[0];
+  s = E.setIcon(s, id, 'music'); s = E.changeGoal(s, id, 'Practice more', r, TODAY + 3); s = E.restartGoal(E.stopGoal(s, id, TODAY + 4), id, TODAY + 9);
+  assert.equal(E.check(JSON.parse(JSON.stringify(s))).goals[0].icon, 'music');
+  assert.equal('icon' in E.setIcon(s, id, null).goals[0], false);
+  s.goals[0].icon = '<b>'; assert.equal('icon' in E.check(s).goals[0], false);
 });

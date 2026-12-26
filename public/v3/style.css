@@ -10,7 +10,7 @@ button { cursor: pointer; touch-action: manipulation; user-select: none; -webkit
 :focus-visible { outline: 2px solid var(--tint-ink); outline-offset: 2px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .soft { color: var(--soft); }
-.goal, .row input, .idea, .opt p, .top h1, .item strong, .facts dt, .wide, .scores strong { font-size: 16px; line-height: 1.3; font-weight: 500; letter-spacing: -0.01em; }
+.goal, .row input, .idea, .opt p, .top h1, .item strong, .facts dt, .wide { font-size: 16px; line-height: 1.3; font-weight: 500; letter-spacing: -0.01em; }
 .title, .type, .at { font-size: 20px; line-height: 1.25; font-weight: 500; letter-spacing: -0.02em; }
 
 .screen { min-height: 100dvh; max-width: 430px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; text-align: center;
@@ -59,6 +59,12 @@ svg.lit { stroke: var(--dot); fill: var(--tint); }
 
 .typing { width: 100%; display: flex; align-items: center; gap: 12px; }
 .typing svg.i { margin: 0; width: 24px; height: 24px; color: var(--dot); }
+.face { flex: none; width: 44px; height: 44px; display: grid; margin-right: -2px; border-radius: 50%; background: var(--tint); }
+.face svg.i { margin: auto; color: var(--tint-ink); } .face .letter { margin: auto; width: 24px; height: 24px; background: none; font-size: 18px; }
+.faces { width: calc(100% + 12px); margin: 6px -6px 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); }
+.faces button { height: 48px; display: grid; place-items: center; color: #4a4a4a; border-radius: 14px; }
+.faces svg.i { width: 23px; height: 23px; } .faces .letter { width: 24px; height: 24px; font-size: 13px; }
+.faces button[aria-pressed=true] { background: var(--tint); color: var(--tint-ink); }
 .type { flex: 1; min-width: 0; height: 48px; caret-color: var(--dot); }
 .side { width: 100%; text-align: left; }
 .type.long { font-size: 17px; }
@@ -92,9 +98,6 @@ svg.lit { stroke: var(--dot); fill: var(--tint); }
 .sub { width: 100%; margin: 14px 0 2px; text-align: left; font-weight: 500; color: var(--soft); }
 .links { display: flex; flex-wrap: wrap; margin: 6px 0 0 -10px; }
 
-.scores { width: 100%; display: grid; grid-template-columns: repeat(5, 1fr); margin: 0 0 8px; }
-.scores div { color: var(--soft); }
-.scores strong { display: block; color: var(--ink); }
 .months { width: 100%; }
 .months button { display: block; width: 100%; height: 30px; border-radius: 8px; }
 .months svg { display: block; width: 100%; }

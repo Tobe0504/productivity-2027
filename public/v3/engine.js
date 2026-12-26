@@ -223,7 +223,7 @@ export function check(x) {
       return { from: r.from, t: r.t, q: r.q, on, amt: !!r.amt, pre: String(r.pre || '').slice(0, 3), unit: String(r.unit || '').slice(0, 20), once: !!r.once, ...(r.fresh ? { fresh: true } : {}) };
     }).sort((a, b) => a.from - b.from);
     const gaps = (Array.isArray(g.gaps) ? g.gaps : []).filter((p) => Array.isArray(p) && int(p[0]) && int(p[1]));
-    return { id: g.id, name: g.name.slice(0, 80), rules, ended: int(g.ended) ? g.ended : null, gaps };
+    return { id: g.id, name: g.name.slice(0, 80), rules, ended: int(g.ended) ? g.ended : null, gaps, ...(typeof g.icon === 'string' && /^[a-z]{1,12}$/.test(g.icon) ? { icon: g.icon } : {}) };
   });
   const log = {};
   for (const [d, row] of Object.entries(x.log)) {
@@ -258,6 +258,8 @@ export function stopGoal(s, id, today) {
   const g = s.goals.find((x) => x.id === id);
   return g.rules[0].from > today ? dropGoal(s, id) : swap(s, id, (x) => ({ ...x, ended: logged(s, id, today) ? today + 1 : today }));
 }
+/** Sets the icon someone chose. Null goes back to one picked from the goal's words. */
+export const setIcon = (s, id, icon) => swap(s, id, ({ icon: _, ...g }) => icon ? { ...g, icon } : g);
 export const restartGoal = (s, id, today) => swap(s, id, (g) => {
   const { fresh, ...last } = g.rules.at(-1), from = today;
   const gaps = g.ended != null && g.ended < from ? [...g.gaps, [g.ended, from]] : g.gaps;

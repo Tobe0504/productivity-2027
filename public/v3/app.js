@@ -1,6 +1,6 @@
 import * as E from './engine.js';
 import * as store from './store.js';
-import { goalIcon, icon } from './icons.js';
+import { CHOICES, goalIcon, icon } from './icons.js';
 
 let trouble = '';
 // The daily reminder belongs to this phone, so it stays out of the goals and their backups.
@@ -25,8 +25,11 @@ const goal = (id) => data.goals.find((g) => g.id === id);
 /* Screens ----------------------------------------------------------------- */
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const quiet = (text, act, more = '') => `<button class="quiet" data-act="${act}" ${more}>${text}</button>`;
-/** A goal's icon. When no icon fits its words, its first letter stands in, so goals stay easy to tell apart. */
-const mark = (name) => { const i = goalIcon(name); return i !== 'goals' ? icon(i) : `<b class="letter" aria-hidden="true">${esc((name.match(/[\p{L}\p{N}]/u) || ['•'])[0].toUpperCase())}</b>`; };
+/** A goal's icon: the one chosen for it, or one that fits its words, or else its first letter, so goals stay easy to tell apart. */
+const guess = (name) => { const i = goalIcon(name); return i === 'goals' ? 'letter' : i; };
+const known = new Set(CHOICES.map(([k]) => k));
+const letter = (name) => `<b class="letter" aria-hidden="true">${esc((name.match(/[\p{L}\p{N}]/u) || ['•'])[0].toUpperCase())}</b>`;
+const mark = (name, chosen) => { const i = chosen === 'letter' || known.has(chosen) ? chosen : guess(name); return i === 'letter' ? letter(name) : icon(i); };
 const tool = (name, label, act, more = '') => `<button class="tool" data-act="${act}" aria-label="${label}" ${more}>${icon(name)}</button>`;
 /** The top of a screen: an optional way back, its name, and anything that belongs on the right. */
 const top = (title, { back = '', right = '' } = {}) => `<header class="top">${back}<h1>${title}</h1>${right}</header>`;
@@ -45,7 +48,7 @@ function row(g, day) {
   const note = r.t === 0 ? '' : r.amt ? (p.today ? `${E.fmt(r, all, true)} of ${E.fmt(r, p.q)}` : all >= p.q ? `All ${E.fmt(r, p.q)} done` : owe ? `${E.fmt(r, Math.ceil(owe))} to catch up` : `On pace for ${E.fmt(r, p.q)}`)
     : all >= p.q ? `Done for ${now ? 'this' : 'that'} ${span}` : r.on || p.q > 1 ? `${all} of ${p.q} ${now ? 'this' : 'that'} ${span}` : `By ${E.say(p.b)}`;
   const counted = r.amt && p.today;
-  return `<div class="row"><button class="goal" aria-pressed="${p.today > 0}" data-act="tap" data-id="${g.id}">${mark(g.name)}<span><strong>${esc(g.name)}</strong>${note ? `<em>${esc(note)}</em>` : ''}</span>${counted ? '' : `<i class="check">${icon('tick')}</i>`}</button>${counted ? `<button class="step" data-act="less" data-id="${g.id}" aria-label="Less">${icon('less')}</button><input data-in="amount" data-id="${g.id}" inputmode="decimal" autocomplete="off" aria-label="${esc(g.name)}${r.unit ? ', ' + esc(r.unit) : ''}" style="width:${String(p.today).length + 2}ch" value="${p.today}"><button class="step" data-act="more" data-id="${g.id}" aria-label="More">${icon('plus')}</button>` : ''}</div>`;
+  return `<div class="row"><button class="goal" aria-pressed="${p.today > 0}" data-act="tap" data-id="${g.id}">${mark(g.name, g.icon)}<span><strong>${esc(g.name)}</strong>${note ? `<em>${esc(note)}</em>` : ''}</span>${counted ? '' : `<i class="check">${icon('tick')}</i>`}</button>${counted ? `<button class="step" data-act="less" data-id="${g.id}" aria-label="Less">${icon('less')}</button><input data-in="amount" data-id="${g.id}" inputmode="decimal" autocomplete="off" aria-label="${esc(g.name)}${r.unit ? ', ' + esc(r.unit) : ''}" style="width:${String(p.today).length + 2}ch" value="${p.today}"><button class="step" data-act="more" data-id="${g.id}" aria-label="More">${icon('plus')}</button>` : ''}</div>`;
 }
 
 /** In a long list, goals already done move below the rest. The order only changes when the screen is opened, never under a finger. */
@@ -124,10 +127,11 @@ function newScreen() {
   const press = (on) => `aria-pressed="${on}"`;
   return `<section class="screen" data-key="new">${alert()}
 ${top(editing ? 'Change goal' : data.goals.length ? 'New goal' : 'What do you want to keep doing?', { back: data.goals.length ? tool('close', 'Cancel', 'back') : '' })}
-<div class="typing">${blank ? icon('goals') : mark(draft)}<input class="type${draft.length > 26 ? ' long' : ''}" data-in="draft" aria-label="Your goal" placeholder="Type a goal" value="${esc(draft)}" maxlength="120" autocomplete="off" autocapitalize="sentences" enterkeyhint="done"></div>
+<div class="typing">${blank ? icon('goals') : `<button class="face" data-act="faces" aria-label="Change icon" aria-expanded="${!!ui.faces}">${mark(name || draft, ui.icon)}</button>`}<input class="type${draft.length > 26 ? ' long' : ''}" data-in="draft" aria-label="Your goal" placeholder="Type a goal" value="${esc(draft)}" maxlength="120" autocomplete="off" autocapitalize="sentences" enterkeyhint="done"></div>
 ${blank ? `<p class="soft side">Say how often, if you know.</p>
 ${!data.goals.length && isApple && !installed() ? `<div class="note" style="margin-top:12px">Add this to your Home Screen before you start: tap Share (it may be under •••), then Add to Home Screen. Safari can clear a website’s data after a week without a visit.</div>` : ''}
 <h2 class="sub">Or start from one of these</h2>${IDEAS.map((t) => `<button class="idea" data-act="idea" data-text="${esc(t)}">${mark(t)}${esc(t)}</button>`).join('')}<div class="grow"></div>`
+: ui.faces ? facesGrid(name || draft)
 : `<div class="times" role="group" aria-label="Timeline">${E.T.map((t, i) => `<button data-act="time" data-t="${i}" ${press(i === r.t)}><b><i style="width:${[6, 10, 14, 19, 24, 29][i]}px;height:${[6, 10, 14, 19, 24, 29][i]}px"></i></b>${t}</button>`).join('')}</div>
 <div class="opt">${icon('goals')}<p>${esc(E.often(r, today))}</p>${r.t ? `<button class="step" data-act="fewer" aria-label="Less">${icon('less')}</button><button class="step" data-act="extra" aria-label="More">${icon('plus')}</button>` : ''}</div>
 <div class="opt" role="group" aria-label="Repeat">${icon('repeat')}<button data-act="once" data-v="" ${press(!r.once)}>Repeats</button><button data-act="once" data-v="1" ${press(r.once)}>Just once</button></div>
@@ -149,27 +153,30 @@ const GROUP = ['Daily', 'Weekly', 'Monthly', 'Quarterly', 'Half-yearly', 'Yearly
 function goalsScreen() {
   const old = data.goals.filter((g) => E.finished(g, today)), live = data.goals.filter((g) => !old.includes(g)).sort((a, b) => a.rules.at(-1).t - b.rules.at(-1).t);
   const item = (g, act, cls = '') => { const r = E.ruleAt(g, g.rules[0].from > today ? g.rules[0].from : today), how = act === 'old' ? 'Finished' : r.from > today && !r.once ? `${E.often(r, today)}, from ${E.say(r.from)}` : E.often(r, today);
-    return `<button class="item ${cls}" data-act="${act}" data-id="${g.id}">${mark(g.name)}<span><strong>${esc(g.name)}</strong><em>${esc(how)}</em></span>${g.rules[0].from > today ? '' : recent(E.history(data, g, today))}</button>`; };
+    return `<button class="item ${cls}" data-act="${act}" data-id="${g.id}">${mark(g.name, g.icon)}<span><strong>${esc(g.name)}</strong><em>${esc(how)}</em></span>${g.rules[0].from > today ? '' : recent(E.history(data, g, today))}</button>`; };
   const kept = data.backedUp === null ? 'Not backed up yet' : `Backed up ${today === data.backedUp ? 'today' : E.say(data.backedUp)}`;
   return `<section class="screen fixed" data-key="goals">${alert()}${top('Goals')}<div class="scroll">${live.map((g, i) => { const t = g.rules.at(-1).t; return (live.length > 8 && t !== live[i - 1]?.rules.at(-1).t ? `<h2 class="sub">${GROUP[t]}</h2>` : '') + item(g, 'edit'); }).join('') || '<p class="soft" style="margin-top:30px">No goals right now.</p>'}
 ${old.length ? `<h2 class="sub">Finished</h2>${old.map((g) => item(g, 'old', 'old')).join('')}` : ''}<div class="links">${quiet(icon('bell') + (/^\d/.test(remind() || '') ? `Reminder at ${remind()}` : 'Daily reminder'), 'daily')}${quiet(icon('shield') + kept, 'backup')}</div></div>${nav('goals')}</section>`;
 }
 function oldScreen() {
   const g = goal(ui.id); if (!g) return goalsScreen();
-  return `<section class="screen" data-key="old">${top('Finished goal', { back: BACK })}<div class="grow"></div><div class="badge">${mark(g.name)}</div><p class="title">${esc(g.name)}</p><div style="width:100%;margin:18px 0">${dots(E.history(data, g, today))}</div><p class="text">Its days still count in your year.</p><div class="grow"></div>
+  return `<section class="screen" data-key="old">${top('Finished goal', { back: BACK })}<div class="grow"></div><div class="badge">${mark(g.name, g.icon)}</div><p class="title">${esc(g.name)}</p><div style="width:100%;margin:18px 0">${dots(E.history(data, g, today))}</div><p class="text">Its days still count in your year.</p><div class="grow"></div>
 <button class="wide" data-act="again">Start it again</button>${quiet(icon('trash') + (ui.sure ? 'Tap again to delete it and its history' : 'Delete it'), 'drop')}</section>`;
 }
 
+function facesGrid(name) {
+  const now = ui.icon || guess(name);
+  const cell = (key, label, art) => `<button data-act="face" data-icon="${key}" aria-label="${label}" aria-pressed="${key === now}">${art}</button>`;
+  return `<h2 class="sub">Choose an icon</h2><div class="faces" role="group" aria-label="Icons">${cell('letter', 'First letter', letter(name))}${CHOICES.map(([k, label]) => cell(k, label, icon(k))).join('')}</div><div class="grow"></div>`;
+}
 const nextYear = () => E.num(E.parts(today).y + 1, 0, 1);
-const LABEL = ['', 'Week', 'Month', 'Quarter', 'Half', 'Year'];
 function yearScreen() {
   const y = ui.y ?? E.parts(today).y, now = y === E.parts(today).y, firstYear = data.goals.length ? Math.min(...data.goals.map((g) => E.parts(g.rules[0].from).y)) : y;
-  const scores = [1, 2, 3, 4, 5].map((t) => { const [a, b] = E.period(t, now ? today : E.num(y, 11, 31)), n = E.score(data, a, b, today, fill); return `<div><strong>${n === null ? '–' : n + '%'}</strong>${LABEL[t]}</div>`; });
   const months = Array.from({ length: 12 }, (_, m) => { const a = E.num(y, m, 1), b = E.num(y, m + 1, 1) - 1; let c = '';
     for (let d = a; d <= b; d++) { const f = d > today ? null : fill(d); c += `<circle cx="${6 + (d - a) * 11}" cy="7" r="${f ? 1.1 + f * 4.2 : 1}" fill="${f ? 'var(--dot)' : f === 0 ? '#8c8c8c' : '#d3d3d0'}"/>`; }
     return `<button data-act="month" data-day="${a}" aria-label="${E.say(a, { month: 'long' })}" ${a > today ? 'disabled' : ''}><svg viewBox="0 0 342 14" aria-hidden="true">${c}</svg></button>`; });
   return `<section class="screen" data-key="year">${top(y, { right: (y > firstYear ? tool('prev', y - 1, 'years', `data-y="${y - 1}"`) : '') + (now ? '' : tool('next', y + 1, 'years', `data-y="${y + 1}"`)) })}
-${now ? `<div class="scores" aria-label="How much you kept">${scores.join('')}</div>` : ''}<div class="months">${months.join('')}</div><div class="grow"></div>${nav('year')}</section>`;
+<div class="months">${months.join('')}</div><div class="grow"></div>${nav('year')}</section>`;
 }
 function monthScreen() {
   const [a, b] = E.period(2, ui.day), lead = E.weekday(a);
@@ -252,16 +259,21 @@ const act = {
   wait: () => { sunk = null; set({ wait: !ui.wait }); },
   tap: (b) => { const id = +b.dataset.id, on = E.logged(data, id, day()); save(E.setLog(data, id, day(), on ? 0 : E.usual(data, goal(id), day()))); set({ wait: false }); const v = E.dayView(data, day()); tell(`${v.did} of ${v.due.length} done`); },
   less: (b) => bump(+b.dataset.id, -1), more: (b) => bump(+b.dataset.id, 1),
+  faces: () => set({ faces: !ui.faces }),
+  // Choosing what would have been picked anyway keeps the icon following the goal's words.
+  face: (b) => { const { name } = parsed(), i = b.dataset.icon; set({ faces: false, icon: i === guess(name || ui.draft) ? null : i }); app.querySelector('.face')?.focus({ preventScroll: true }); scrollTo(0, 0); tell('Icon changed'); },
   idea: (b) => set({ draft: b.dataset.text, over: {} }),
   time: (b) => { const t = +b.dataset.t, { rule } = parsed(); const later = rule.from > today && ui.over?.from !== undefined; over({ t, on: undefined, from: later ? (rule.from === nextYear() ? rule.from : E.nextStart(t, today)) : ui.over?.from }); },
   fewer: () => step(-1), extra: () => step(1),
   once: (b) => over({ once: !!b.dataset.v }), from: (b) => over({ from: +b.dataset.d }),
   keep: () => {
     const { name, rule } = parsed(); if (!name) return;
-    if (ui.edit != null) save(E.changeGoal(data, ui.edit, name, rule, today)); else { save(E.addGoal(data, name, rule)); navigator.storage?.persist?.().catch(() => {}); }
+    const s = ui.edit != null ? E.changeGoal(data, ui.edit, name, rule, today) : E.addGoal(data, name, rule);
+    save(E.setIcon(s, ui.edit ?? s.goals.at(-1).id, ui.icon));
+    if (ui.edit == null) { navigator.storage?.persist?.().catch(() => {}); }
     tell(ui.edit != null ? 'Saved' : 'Goal added'); go(ui.edit != null ? 'goals' : remind() === null ? 'daily' : 'today');
   },
-  edit: (b) => { const g = goal(+b.dataset.id), r = g.rules.at(-1); go('new', { edit: g.id, name: g.name, draft: g.name, over: ruleOver(r) }); },
+  edit: (b) => { const g = goal(+b.dataset.id), r = g.rules.at(-1); go('new', { edit: g.id, name: g.name, draft: g.name, icon: g.icon, over: ruleOver(r) }); },
   stop: () => { save(E.stopGoal(data, ui.edit, today)); tell('Stopped'); go('goals'); },
   old: (b) => go('old', { id: +b.dataset.id }),
   again: () => { save(E.restartGoal(data, ui.id, today)); go('today'); },
